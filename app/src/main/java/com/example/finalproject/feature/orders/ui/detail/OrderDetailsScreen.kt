@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.example.finalproject.R
 import com.example.finalproject.core.helper.dateFormatter
 import com.example.finalproject.feature.orders.model.OrderStatus
-import com.example.finalproject.data.model.SampleOrders
+import com.example.finalproject.feature.orders.model.SampleOrders
 
 @Composable
 fun OrderDetailsScreen(

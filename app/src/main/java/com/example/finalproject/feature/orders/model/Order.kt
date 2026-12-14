@@ -2,12 +2,6 @@ package com.example.finalproject.feature.orders.model
 
 import java.util.Date
 
-enum class OrderStatus(val displayName: String) {
-    PENDING("Pending"),
-    PICKING("Picking"),
-    COMPLETED("Completed")
-}
-
 data class Order(
     val id: String,
     val status: OrderStatus,
@@ -20,3 +14,11 @@ data class Order(
     val totalUnits: Int
         get() = lines.sumOf { it.requiredQuantity }
 }
+
+enum class OrderStatus(val displayName: String) {
+    PENDING("Pending"),
+    PICKING("Picking"),
+    COMPLETED("Completed")
+}
+
+

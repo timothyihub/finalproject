@@ -1,9 +1,5 @@
-package com.example.finalproject.data.model
+package com.example.finalproject.feature.orders.model
 
-import com.example.finalproject.feature.orders.model.Order
-import com.example.finalproject.feature.orders.model.OrderLine
-import com.example.finalproject.feature.orders.model.OrderStatus
-import com.example.finalproject.feature.orders.model.PickingRequest
 import java.util.Date
 
 object SampleOrders {
