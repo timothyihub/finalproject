@@ -10,4 +10,11 @@ class FakeOrderRepository : OrderRepository {
         delay(1000)
         return Result.success(SampleOrders.sampleList)
     }
+
+    override suspend fun getOrder(orderId: String): Result<Order> {
+        delay(1000)
+        return SampleOrders.sampleList.find { it.id == orderId }
+            ?.let { Result.success(it) }
+            ?: Result.failure(NoSuchElementException("Order $orderId not found"))
+    }
 }

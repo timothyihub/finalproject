@@ -3,7 +3,6 @@ package com.example.finalproject.feature.orders.ui.list
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.finalproject.data.repository.AuthRepository
 import com.example.finalproject.feature.orders.data.OrderRepository
 import com.example.finalproject.ui.login.LoginViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +46,7 @@ class OrderListViewModelFactory(
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(LoginViewModel::class.java)) {
+        if (modelClass.isAssignableFrom(OrderListViewModel::class.java)) {
             return OrderListViewModel(orderRepository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

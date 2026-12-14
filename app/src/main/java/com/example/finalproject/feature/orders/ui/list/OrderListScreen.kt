@@ -1,4 +1,4 @@
-package com.example.finalproject.ui.screens
+package com.example.finalproject.feature.orders.ui.list
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,14 +26,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.finalproject.core.helper.dateFormatter
 import com.example.finalproject.data.model.SampleOrders
-import com.example.finalproject.feature.orders.ui.list.OrderListUiState
 
 @Composable
 fun OrderListScreen(
+    modifier: Modifier = Modifier,
     uiState: OrderListUiState,
     onNavigateDetails: (String) -> Unit,
     onRetry: () -> Unit = {},
-    modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
