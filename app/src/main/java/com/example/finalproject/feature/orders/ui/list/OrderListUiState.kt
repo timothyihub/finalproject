@@ -1,0 +1,9 @@
+package com.example.finalproject.feature.orders.ui.list
+
+import com.example.finalproject.data.model.Order
+
+data class OrderListUiState(
+    val isLoading: Boolean = false,
+    val orders: List<Order> = emptyList(),
+    val errorMessage: String? = null
+)
