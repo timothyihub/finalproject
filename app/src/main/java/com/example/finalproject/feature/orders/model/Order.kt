@@ -1,7 +1,6 @@
-package com.example.finalproject.data.model
+package com.example.finalproject.feature.orders.model
 
 import java.util.Date
-
 
 enum class OrderStatus(val displayName: String) {
     PENDING("Pending"),
@@ -11,10 +10,13 @@ enum class OrderStatus(val displayName: String) {
 
 data class Order(
     val id: String,
-    val deliveryDate: Date,
+    val status: OrderStatus,
     val creationDate: Date,
-    val items: List<Item>,
-    val status: OrderStatus = OrderStatus.PENDING,
+    val deliveryDate: Date,
+    val lines: List<OrderLine>
 ) {
-    val totalPrice: Float get() = items.sumOf { (it.price * it.quantity).toDouble() }.toFloat()
+    val totalPrice: Double
+        get() = lines.sumOf { it.price * it.requiredQuantity }
+    val totalUnits: Int
+        get() = lines.sumOf { it.requiredQuantity }
 }

@@ -1,7 +1,7 @@
-package com.example.finalproject.ui.screens
+package com.example.finalproject.feature.orders.ui.picking
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,46 +12,43 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.finalproject.R
-import com.example.finalproject.core.helper.dateFormatter
-import com.example.finalproject.data.model.Order
-import com.example.finalproject.data.model.OrderStatus
+import com.example.finalproject.feature.orders.model.OrderStatus
 import com.example.finalproject.data.model.SampleOrders
+import com.example.finalproject.feature.orders.model.OrderLine
 
 @Composable
 fun OrderPickingScreen(
-    order: Order,
-    onCompletePicking: (String) -> Unit,
+    uiState: OrderPickingUiState,
+    onQuantityChange: (lineId: String, value: String) -> Unit,
+    onConfirmLinePick: (OrderLine) -> Unit,
     onNavigateBack: () -> Unit,
+    onRetry: () -> Unit,
+    onPickMax: (lineId: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val pickedItemIds = remember {
-        mutableStateListOf<String>().apply {
-            if (order.status == OrderStatus.COMPLETED) {
-                addAll(order.items.map { it.id })
-            }
-        }
-    }
-
-    val allItemsPicked = order.items.isNotEmpty() && pickedItemIds.size == order.items.size
+    val order = uiState.order
 
     Column(
         modifier = modifier
@@ -70,111 +67,213 @@ fun OrderPickingScreen(
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "Pick Order #${order.id}",
+                text = "Pick Order #${uiState.orderId}",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
         }
 
-        Spacer(Modifier.height(12.dp))
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Status: ${order.status.displayName}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Due: ${dateFormatter(order.deliveryDate)}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
+        uiState.successMessage?.let { msg ->
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text(
-                    text = "Total: $${"%.2f".format(order.totalPrice)}",
-                    style = MaterialTheme.typography.bodyMedium
+                    text = msg,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(12.dp)
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = "Items to Pick (${pickedItemIds.size} of ${order.items.size})",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
-        )
 
-        Spacer(Modifier.height(8.dp))
+        if (uiState.errorMessage != null && order != null) {
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = uiState.errorMessage,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
 
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.weight(1f)
-        ) {
-            items(order.items, key = { it.id }) { item ->
-                val isPicked = pickedItemIds.contains(item.id)
+        Spacer(Modifier.height(12.dp))
 
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            if (isPicked) pickedItemIds.remove(item.id)
-                            else pickedItemIds.add(item.id)
-                        }
-                ) {
-                    Row(
+        Box(modifier = Modifier.fillMaxSize()) {
+            when {
+                uiState.isLoading -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+
+                uiState.errorMessage != null && order == null -> {
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .align(Alignment.Center)
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = item.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                textDecoration = if (isPicked) TextDecoration.LineThrough else null
-                            )
-                            Text(
-                                text = "Qty: ${item.quantity}  •  $${"%.2f".format(item.price)} each",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Text(
+                            text = uiState.errorMessage,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center
+                        )
+                        Button(onClick = onRetry) {
+                            Text("Retry")
+                        }
+                    }
+                }
+
+                order == null -> {
+                    Text(
+                        text = "Order not found",
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+
+                else -> {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            items(order.lines, key = { it.id }) { line ->
+                                PickingLineCard(
+                                    line = line,
+                                    inputValue = uiState.quantityInputs[line.id].orEmpty(),
+                                    errorText = uiState.lineErrors[line.id],
+                                    isSubmitting = uiState.isSubmitting,
+                                    onInputChange = { onQuantityChange(line.id, it) },
+                                    onConfirmClick = { onConfirmLinePick(line) },
+                                    onPickMax = onPickMax
+                                )
+                            }
                         }
 
-                        Checkbox(
-                            checked = isPicked,
-                            onCheckedChange = { checked ->
-                                if (checked) pickedItemIds.add(item.id)
-                                else pickedItemIds.remove(item.id)
+                        if (order.status == OrderStatus.COMPLETED) {
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = onNavigateBack,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Order Completed — Done")
                             }
-                        )
+                        }
                     }
                 }
             }
         }
+    }
+}
 
-        Spacer(Modifier.height(12.dp))
-
-        Button(
-            onClick = { onCompletePicking(order.id) },
-            enabled = allItemsPicked && order.status != OrderStatus.COMPLETED,
-            modifier = Modifier.fillMaxWidth()
+@Composable
+private fun PickingLineCard(
+    line: OrderLine,
+    inputValue: String,
+    errorText: String?,
+    isSubmitting: Boolean,
+    onInputChange: (String) -> Unit,
+    onPickMax: (lineId: String) -> Unit,
+    onConfirmClick: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (line.isCompleted) {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(16.dp)
         ) {
-            Text(
-                text = if (order.status == OrderStatus.COMPLETED) {
-                    "Order Already Completed"
-                } else {
-                    "Complete Picking (${pickedItemIds.size}/${order.items.size})"
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = line.itemName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (line.isCompleted) {
+                    Text(
+                        text = "COMPLETED",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
+            }
+
+            Text(
+                text = "Location: ${line.location}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold
             )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    "Required: ${line.requiredQuantity}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text("Picked: ${line.pickedQuantity}", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = "Remaining: ${line.remainingQuantity}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (!line.isCompleted) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = inputValue,
+                        onValueChange = onInputChange,
+                        label = { Text("Pick Qty") },
+                        singleLine = true,
+                        isError = errorText != null,
+                        supportingText = errorText?.let { { Text(it) } },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        enabled = !isSubmitting, modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(
+                        onClick = { onPickMax(line.id) },
+                        enabled = !isSubmitting && line.remainingQuantity > 0,
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        Text("Max")
+                    }
+                    Button(
+                        onClick = onConfirmClick,
+                        enabled = !isSubmitting,
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        Text(if (isSubmitting) "..." else "Confirm")
+                    }
+                }
+            }
         }
     }
 }
@@ -182,9 +281,18 @@ fun OrderPickingScreen(
 @Preview(showBackground = true)
 @Composable
 fun OrderPickingScreenPreview() {
+    val sampleOrder = SampleOrders.sampleList[1]
     OrderPickingScreen(
-        order = SampleOrders.sampleList.first(),
-        onCompletePicking = {},
-        onNavigateBack = {}
+        uiState = OrderPickingUiState(
+            orderId = sampleOrder.id,
+            isLoading = false,
+            order = sampleOrder,
+            quantityInputs = mapOf("LINE-201" to "4")
+        ),
+        onQuantityChange = { _, _ -> },
+        onConfirmLinePick = {},
+        onNavigateBack = {},
+        onPickMax = {},
+        onRetry = {}
     )
 }

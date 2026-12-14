@@ -1,6 +1,6 @@
 package com.example.finalproject.feature.orders.ui.detail
 
-import com.example.finalproject.data.model.Order
+import com.example.finalproject.feature.orders.model.Order
 
 data class OrderDetailsUiState(
     val orderId: String = "",

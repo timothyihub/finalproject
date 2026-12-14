@@ -32,7 +32,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.finalproject.R
 import com.example.finalproject.core.helper.dateFormatter
-import com.example.finalproject.data.model.OrderStatus
+import com.example.finalproject.feature.orders.model.OrderStatus
+import com.example.finalproject.data.model.SampleOrders
 
 @Composable
 fun OrderDetailsScreen(
@@ -43,14 +44,14 @@ fun OrderDetailsScreen(
     modifier: Modifier = Modifier
 ) {
     val order = uiState.order
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(16.dp)
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+            verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
         ) {
             IconButton(onClick = onNavigateBack) {
                 Icon(
@@ -95,6 +96,14 @@ fun OrderDetailsScreen(
                     }
                 }
 
+                order == null -> {
+                    Text(
+                        text = "Order not found",
+                        modifier = Modifier.align(Alignment.Center),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
+
                 else -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         LazyColumn(
@@ -105,8 +114,7 @@ fun OrderDetailsScreen(
                                 Card(
                                     colors = CardDefaults.cardColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceVariant
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
+                                    ), modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -122,90 +130,92 @@ fun OrderDetailsScreen(
                                                 style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.Bold
                                             )
-                                            if (order != null) {
-                                                StatusBadge(status = order.status)
-                                            }
-
+                                            StatusBadge(status = order.status)
                                         }
 
                                         HorizontalDivider()
 
                                         DetailRow(
                                             label = "Created On",
-                                            value = order?.creationDate?.let { dateFormatter(it) }
-                                                ?: "Not set"
+                                            value = dateFormatter(order.creationDate)
                                         )
                                         DetailRow(
                                             label = "Delivery Due",
-                                            value = order?.deliveryDate?.let { dateFormatter(it) }
-                                                ?: "Not set"
+                                            value = dateFormatter(order.deliveryDate)
                                         )
                                         DetailRow(
-                                            label = "Total Items",
-                                            value = "${order?.items?.sumOf { it.quantity }} units (${order?.items?.size} types)"
+                                            label = "Total Units",
+                                            value = "${order.totalUnits} units (${order.lines.size} lines)"
                                         )
-                                    }
-                                }
-                            }
-                            item {
-                                Text(
-                                    text = "Order Items",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            if (order == null) {
-                                item {
-                                    Text(
-                                        text = "Order Items",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            } else {
-                                items(order.items, key = { it.id }) { item ->
-                                    val itemSubtotal = item.price * item.quantity
-                                    Card(modifier = Modifier.fillMaxWidth()) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(16.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = item.name,
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                )
-                                                Spacer(Modifier.height(4.dp))
-                                                Text(
-                                                    text = "Qty: ${item.quantity} × $${
-                                                        "%.2f".format(
-                                                            item.price
-                                                        )
-                                                    }",
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                            Text(
-                                                text = "$${"%.2f".format(itemSubtotal)}",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
                                     }
                                 }
                             }
 
                             item {
+                                Text(
+                                    text = "Order Lines",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            items(order.lines, key = { it.id }) { line ->
+                                val lineSubtotal = line.price * line.requiredQuantity
+                                Card(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = line.itemName,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = "$${"%.2f".format(lineSubtotal)}",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+
+                                        Text(
+                                            text = "Location: ${line.location}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Medium
+                                        )
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = "Picked: ${line.pickedQuantity} / ${line.requiredQuantity} (Rem: ${line.remainingQuantity})",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                text = "$${"%.2f".format(line.price)} ea",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            item {
                                 Card(
                                     colors = CardDefaults.cardColors(
                                         containerColor = MaterialTheme.colorScheme.primaryContainer
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
+                                    ), modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -221,7 +231,7 @@ fun OrderDetailsScreen(
                                             color = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                         Text(
-                                            text = "$${"%.2f".format(order?.totalPrice)}",
+                                            text = "$${"%.2f".format(order.totalPrice)}",
                                             style = MaterialTheme.typography.headlineSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -230,25 +240,13 @@ fun OrderDetailsScreen(
                                 }
                             }
                         }
-                        if (order?.status != OrderStatus.COMPLETED) {
+                        if (order.status != OrderStatus.COMPLETED) {
                             Spacer(Modifier.height(12.dp))
                             Button(
-                                onClick = {
-                                    onStartPicking(
-                                        if (order != null) {
-                                            order.id
-                                        } else "Not set"
-                                    )
-                                },
+                                onClick = { onStartPicking(order.id) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = if (order?.status == OrderStatus.PICKING) {
-                                        "Continue Picking"
-                                    } else {
-                                        "Start Picking"
-                                    }
-                                )
+                                Text("Start Picking")
                             }
                         }
                     }
@@ -261,8 +259,7 @@ fun OrderDetailsScreen(
 @Composable
 private fun DetailRow(label: String, value: String) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
             text = label,
@@ -279,18 +276,21 @@ private fun DetailRow(label: String, value: String) {
 
 @Composable
 private fun StatusBadge(status: OrderStatus) {
-    val (containerColor, contentColor) = when (status) {
-        OrderStatus.PENDING -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-        OrderStatus.PICKING -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
-        OrderStatus.COMPLETED -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+    val containerColor = when (status) {
+        OrderStatus.PENDING -> MaterialTheme.colorScheme.secondaryContainer
+        OrderStatus.PICKING -> MaterialTheme.colorScheme.tertiaryContainer
+        OrderStatus.COMPLETED -> MaterialTheme.colorScheme.primaryContainer
     }
-
+    val contentColor = when (status) {
+        OrderStatus.PENDING -> MaterialTheme.colorScheme.onSecondaryContainer
+        OrderStatus.PICKING -> MaterialTheme.colorScheme.onTertiaryContainer
+        OrderStatus.COMPLETED -> MaterialTheme.colorScheme.onPrimaryContainer
+    }
     Surface(
-        color = containerColor,
-        shape = MaterialTheme.shapes.small
+        color = containerColor, shape = MaterialTheme.shapes.small
     ) {
         Text(
-            text = status.displayName,
+            text = status.name.replace("_", " "),
             color = contentColor,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
@@ -302,5 +302,9 @@ private fun StatusBadge(status: OrderStatus) {
 @Preview(showBackground = true)
 @Composable
 fun OrderDetailsScreenPreview() {
-
+    val sampleOrder = SampleOrders.sampleList[1]
+    OrderDetailsScreen(
+        uiState = OrderDetailsUiState(
+        orderId = sampleOrder.id, isLoading = false, order = sampleOrder
+    ), onStartPicking = {}, onNavigateBack = {}, onRetry = {})
 }
