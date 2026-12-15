@@ -11,11 +11,6 @@ import java.util.concurrent.TimeUnit
 class NetworkClient(tokenManager: TokenManager) {
 
     private val BASE_URL = "http://localhost:3000/"
-    private var tokenManager: TokenManager? = null
-
-    fun init(tokenManager: TokenManager) {
-        this.tokenManager = tokenManager
-    }
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -27,6 +22,7 @@ class NetworkClient(tokenManager: TokenManager) {
     }
 
     private val okHttpClient = OkHttpClient.Builder()
+        .addInterceptor(AuthInterceptor(tokenManager))
         .addInterceptor(loggingInterceptor)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
