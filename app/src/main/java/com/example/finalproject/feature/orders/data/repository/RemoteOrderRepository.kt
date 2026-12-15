@@ -1,6 +1,7 @@
 package com.example.finalproject.feature.orders.data.repository
 
-import com.example.finalproject.core.network.helper.parseErrorMessage
+import com.example.finalproject.core.helper.parseErrorMessage
+import com.example.finalproject.core.helper.toFailureResult
 import com.example.finalproject.feature.orders.data.OrderApiService
 import com.example.finalproject.feature.orders.data.mapper.toDomain
 import com.example.finalproject.feature.orders.model.Order
@@ -19,7 +20,7 @@ class RemoteOrderRepository(
                 Result.failure(Exception(response.parseErrorMessage("Failed to load orders")))
             }
         } catch (e: Exception) {
-            Result.failure(e)
+            e.toFailureResult()
         }
     }
 
@@ -32,7 +33,7 @@ class RemoteOrderRepository(
                 Result.failure(Exception(response.parseErrorMessage("Failed to load order details")))
             }
         } catch (e: Exception) {
-            Result.failure(e)
+            e.toFailureResult()
         }
     }
 
