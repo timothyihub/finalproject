@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.1.20"
+    kotlin("plugin.serialization") version "2.0.21"
 }
 
 android {
@@ -50,9 +50,14 @@ dependencies {
     implementation("androidx.navigation3:navigation3-ui:1.0.0")
     implementation("com.squareup.retrofit2:retrofit:3.0.0")
     implementation("com.squareup.retrofit2:converter-kotlinx-serialization:3.0.0")
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
     // Required for @Serializable on your NavKey routes
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.0")
-
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("com.squareup.retrofit2:converter-kotlinx-serialization:2.11.0")
     // Optional: ViewModel scoping per back-stack entry
     implementation("androidx.lifecycle:lifecycle-viewmodel-navigation3:2.10.0")
     testImplementation(libs.junit)

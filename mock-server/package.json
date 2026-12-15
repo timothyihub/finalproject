@@ -1,0 +1,12 @@
+{
+  "name": "finalproject-mock-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight mock warehouse picking API (auth, orders, picks) for the Android final project",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "reset-db": "node --disable-warning=ExperimentalWarning -e \"require('./db').seed(require('./db').open()); console.log('Database reset to seed data')\"",
+    "test": "node smoke-test.js"
+  }
+}
