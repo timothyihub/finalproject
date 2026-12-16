@@ -54,7 +54,8 @@ class OrderPickingViewModel(
             state.copy(
                 quantityInputs = state.quantityInputs + (lineId to input),
                 lineErrors = state.lineErrors - lineId,
-                successMessage = null
+                successMessage = null,
+                errorMessage = null
             )
         }
     }
