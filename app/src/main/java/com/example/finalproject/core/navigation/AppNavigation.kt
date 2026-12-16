@@ -93,42 +93,50 @@ fun AppNavigation(appContainer: AppContainer, modifier: Modifier = Modifier) {
                     )
                 }
                 entry<OrderList> {
-                    val factory =
-                        remember(appContainer.orderRepository) {
-                            OrderListViewModelFactory(
-                                appContainer.orderRepository
-                            )
-                        }
+                    val factory = remember(appContainer.orderRepository) {
+                        OrderListViewModelFactory(appContainer.orderRepository)
+                    }
                     val viewModel: OrderListViewModel = viewModel(factory = factory)
                     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+                    val topEntry = backStack.lastOrNull()
+                    LaunchedEffect(topEntry) {
+                        if (topEntry == OrderList) {
+                            viewModel.loadOrders()
+                        }
+                    }
 
                     OrderListScreen(
                         uiState = uiState,
                         onNavigateDetails = { orderId -> backStack.add(OrderDetail(orderId)) },
-                        onRetry = viewModel::loadOrders
+                        onRetry = { viewModel.loadOrders() },
+                        onRefresh = { viewModel.loadOrders(isRefresh = true) }
                     )
                 }
 
                 entry<OrderDetail> { key ->
-                    val factory =
-                        remember(appContainer.orderRepository) {
-                            OrderDetailsViewModelFactory(
-                                key.orderId,
-                                appContainer.orderRepository
-                            )
-                        }
+                    val factory = remember(appContainer.orderRepository) {
+                        OrderDetailsViewModelFactory(
+                            key.orderId,
+                            appContainer.orderRepository
+                        )
+                    }
                     val viewModel: OrderDetailsViewModel = viewModel(factory = factory)
                     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+                    val topEntry = backStack.lastOrNull()
+                    LaunchedEffect(topEntry) {
+                        if (topEntry == key) {
+                            viewModel.loadOrder()
+                        }
+                    }
 
                     OrderDetailsScreen(
                         uiState = uiState,
                         onNavigateBack = { backStack.removeLastOrNull() },
-                        onStartPicking = {
-                            key.orderId.let { orderId ->
-                                backStack.add(OrderPicking(orderId))
-                            }
-                        },
-                        onRetry = viewModel::loadOrder
+                        onStartPicking = { backStack.add(OrderPicking(key.orderId)) },
+                        onRetry = { viewModel.loadOrder() },
+                        onRefresh = { viewModel.loadOrder(isRefresh = true) }
                     )
                 }
 

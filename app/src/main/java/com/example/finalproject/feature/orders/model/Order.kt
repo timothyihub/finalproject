@@ -16,9 +16,9 @@ data class Order(
 }
 
 enum class OrderStatus(val displayName: String) {
-    PENDING("Pending"),
-    PICKING("Picking"),
-    COMPLETED("Completed")
+    PENDING("PENDING"),
+    PICKING("PICKING"),
+    COMPLETED("COMPLETED")
 }
 
 

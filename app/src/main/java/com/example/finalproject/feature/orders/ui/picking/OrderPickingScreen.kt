@@ -150,7 +150,7 @@ fun OrderPickingScreen(
                                     line = line,
                                     inputValue = uiState.quantityInputs[line.id].orEmpty(),
                                     errorText = uiState.lineErrors[line.id],
-                                    isSubmitting = uiState.isSubmitting,
+                                    isSubmitting = line.id in uiState.submittingLineIds,
                                     onInputChange = { onQuantityChange(line.id, it) },
                                     onConfirmClick = { onConfirmLinePick(line) },
                                     onPickMax = onPickMax

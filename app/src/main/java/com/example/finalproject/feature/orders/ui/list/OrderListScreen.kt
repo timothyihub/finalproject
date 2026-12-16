@@ -25,7 +25,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.finalproject.core.helper.dateFormatter
+import com.example.finalproject.core.ui.components.AppRefreshContainer
 import com.example.finalproject.feature.orders.model.SampleOrders
 
 @Composable
@@ -34,6 +37,7 @@ fun OrderListScreen(
     uiState: OrderListUiState,
     onNavigateDetails: (String) -> Unit,
     onRetry: () -> Unit = {},
+    onRefresh: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -82,85 +86,91 @@ fun OrderListScreen(
                 }
 
                 else -> {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    AppRefreshContainer(
+                        isRefreshing = uiState.isRefreshing,
+                        onRefresh = onRefresh,
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        stickyHeader {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .padding(12.dp)
-                            ) {
-                                Text(
-                                    text = "ID",
-                                    modifier = Modifier.weight(1.2f),
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "Created",
-                                    modifier = Modifier.weight(1.3f),
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "Delivery",
-                                    modifier = Modifier.weight(1.3f),
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.End
-                                )
-                                Text(
-                                    text = "Total",
-                                    modifier = Modifier.weight(1.2f),
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.End
-                                )
-                            }
-                            HorizontalDivider()
-                        }
-
-                        items(uiState.orders, key = { it.id }) { order ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onNavigateDetails(order.id) }
-                                    .padding(12.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1.2f)) {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            stickyHeader {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .padding(12.dp)
+                                ) {
                                     Text(
-                                        text = order.id,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = "ID",
+                                        modifier = Modifier.weight(1.2f),
+                                        fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = order.status.name,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                        text = "Created",
+                                        modifier = Modifier.weight(1.3f),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "Delivery",
+                                        modifier = Modifier.weight(1.3f),
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.End
+                                    )
+                                    Text(
+                                        text = "Total",
+                                        modifier = Modifier.weight(1.2f),
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.End
                                     )
                                 }
-                                Text(
-                                    text = dateFormatter(order.creationDate),
-                                    modifier = Modifier.weight(1.3f),
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = dateFormatter(order.deliveryDate),
-                                    modifier = Modifier.weight(1.3f),
-                                    textAlign = TextAlign.End,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = "$${"%.2f".format(order.totalPrice)}",
-                                    modifier = Modifier.weight(1.2f),
-                                    fontWeight = FontWeight.Medium,
-                                    textAlign = TextAlign.End,
-                                    maxLines = 1
-                                )
+                                HorizontalDivider()
                             }
-                            HorizontalDivider()
+
+                            items(uiState.orders, key = { it.id }) { order ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onNavigateDetails(order.id) }
+                                        .padding(12.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1.2f)) {
+                                        Text(
+                                            text = order.id,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = order.status.name,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Text(
+                                        text = dateFormatter(order.creationDate),
+                                        modifier = Modifier.weight(1.3f),
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = dateFormatter(order.deliveryDate),
+                                        modifier = Modifier.weight(1.3f),
+                                        textAlign = TextAlign.End,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = "$${"%.2f".format(order.totalPrice)}",
+                                        modifier = Modifier.weight(1.2f),
+                                        fontWeight = FontWeight.Medium,
+                                        textAlign = TextAlign.End,
+                                        maxLines = 1
+                                    )
+                                }
+                                HorizontalDivider()
+                            }
                         }
                     }
                 }

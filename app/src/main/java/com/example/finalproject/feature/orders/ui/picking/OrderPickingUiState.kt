@@ -5,6 +5,7 @@ import com.example.finalproject.feature.orders.model.Order
 data class OrderPickingUiState(
     val orderId: String = "",
     val isLoading: Boolean = true,
+    val submittingLineIds: Set<String> = emptySet(),
     val isSubmitting: Boolean = false,
     val order: Order? = null,
     val quantityInputs: Map<String, String> = emptyMap(),

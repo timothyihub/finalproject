@@ -1,8 +1,8 @@
 package com.example.finalproject.feature.auth.data.repository
 
 import com.example.finalproject.core.network.TokenManager
-import com.example.finalproject.core.helper.parseErrorMessage
 import com.example.finalproject.core.helper.toFailureResult
+import com.example.finalproject.core.helper.toHttpException
 import com.example.finalproject.data.repository.AuthRepository
 import com.example.finalproject.feature.auth.data.AuthApiService
 import com.example.finalproject.feature.auth.data.dto.LoginRequestDto
@@ -26,7 +26,7 @@ class RemoteAuthRepository(
                 tokenManager.saveToken(token)
                 Result.success(Unit)
             } else {
-                Result.failure(Exception(response.parseErrorMessage("Login failed")))
+                Result.failure(Exception(response.toHttpException("Login failed")))
             }
         } catch (e: Exception) {
             e.toFailureResult()

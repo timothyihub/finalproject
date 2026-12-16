@@ -3,6 +3,7 @@ package com.example.finalproject.feature.orders.ui.picking
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.finalproject.core.helper.AppException
 import com.example.finalproject.feature.orders.data.repository.OrderRepository
 import com.example.finalproject.feature.orders.model.OrderLine
 import com.example.finalproject.feature.orders.model.PickingRequest
@@ -20,6 +21,8 @@ class OrderPickingViewModel(
 
     private val _uiState = MutableStateFlow(OrderPickingUiState(orderId = orderId))
     val uiState: StateFlow<OrderPickingUiState> = _uiState.asStateFlow()
+
+    private val pendingRequestIds = mutableMapOf<String, String>()
 
     init {
         loadOrder()
@@ -50,6 +53,7 @@ class OrderPickingViewModel(
     }
 
     fun onQuantityChange(lineId: String, input: String) {
+        pendingRequestIds.remove(lineId)
         _uiState.update { state ->
             state.copy(
                 quantityInputs = state.quantityInputs + (lineId to input),
@@ -63,19 +67,20 @@ class OrderPickingViewModel(
     fun onPickMax(lineId: String) {
         val line = _uiState.value.order?.lines?.find { it.id == lineId } ?: return
         if (line.remainingQuantity <= 0) return
+        pendingRequestIds.remove(lineId)
 
         _uiState.update { state ->
             state.copy(
                 quantityInputs = state.quantityInputs + (lineId to line.remainingQuantity.toString()),
                 lineErrors = state.lineErrors - lineId,
-                successMessage = null
+                successMessage = null,
+                errorMessage = null
             )
         }
     }
 
-
     fun onConfirmLinePick(line: OrderLine) {
-        if (_uiState.value.isSubmitting) return
+        if (line.id in _uiState.value.submittingLineIds) return
 
         val rawInput = _uiState.value.quantityInputs[line.id].orEmpty().trim()
         val parsedQty = rawInput.toIntOrNull()
@@ -95,8 +100,12 @@ class OrderPickingViewModel(
             return
         }
 
+        val activeRequestId = pendingRequestIds.getOrPut(line.id) {
+            UUID.randomUUID().toString()
+        }
+
         val request = PickingRequest(
-            requestId = UUID.randomUUID().toString(),
+            requestId = activeRequestId,
             orderId = orderId,
             orderLineId = line.id,
             pickedQuantity = parsedQty!!
@@ -105,7 +114,7 @@ class OrderPickingViewModel(
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
-                    isSubmitting = true,
+                    submittingLineIds = it.submittingLineIds + line.id,
                     errorMessage = null,
                     successMessage = null
                 )
@@ -113,9 +122,10 @@ class OrderPickingViewModel(
 
             orderRepository.confirmPicking(request)
                 .onSuccess { updatedOrder ->
+                    pendingRequestIds.remove(line.id)
                     _uiState.update { state ->
                         state.copy(
-                            isSubmitting = false,
+                            submittingLineIds = state.submittingLineIds - line.id,
                             order = updatedOrder,
                             quantityInputs = state.quantityInputs - line.id,
                             lineErrors = state.lineErrors - line.id,
@@ -124,12 +134,23 @@ class OrderPickingViewModel(
                     }
                 }
                 .onFailure { error ->
+                    if (error is AppException.HttpError) {
+                        pendingRequestIds.remove(line.id)
+                    }
+
                     _uiState.update { state ->
                         state.copy(
-                            isSubmitting = false,
+                            submittingLineIds = state.submittingLineIds - line.id,
                             errorMessage = error.message ?: "Failed to confirm pick"
                         )
                     }
+
+                    orderRepository.getOrder(orderId)
+                        .onSuccess { freshOrder ->
+                            _uiState.update { state ->
+                                state.copy(order = freshOrder)
+                            }
+                        }
                 }
         }
     }
@@ -147,3 +168,4 @@ class OrderPickingViewModelFactory(
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }
 }
+

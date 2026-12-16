@@ -17,24 +17,32 @@ class OrderDetailsViewModel(
     private val _uiState = MutableStateFlow(OrderDetailsUiState(orderId))
     val uiState: StateFlow<OrderDetailsUiState> = _uiState.asStateFlow()
 
-    init {
-        loadOrder()
-    }
-
-    fun loadOrder() {
+    fun loadOrder(isRefresh: Boolean = false) {
+        if (_uiState.value.isRefreshing) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isLoading = !isRefresh && it.order == null,
+                    isRefreshing = isRefresh,
+                    errorMessage = null
+                )
+            }
 
             orderRepository.getOrder(orderId)
                 .onSuccess { order ->
                     _uiState.update {
-                        it.copy(isLoading = false, order = order)
+                        it.copy(
+                            isLoading = false,
+                            isRefreshing = false,
+                            order = order
+                        )
                     }
                 }
                 .onFailure { error ->
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            isRefreshing = false,
                             errorMessage = error.message ?: "Failed to load order"
                         )
                     }

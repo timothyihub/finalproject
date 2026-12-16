@@ -14,30 +14,39 @@ class OrderListViewModel(private val orderRepository: OrderRepository) : ViewMod
     private val _uiState = MutableStateFlow(OrderListUiState())
     val uiState: StateFlow<OrderListUiState> = _uiState.asStateFlow()
 
-    init {
-        loadOrders()
-    }
-
-    fun loadOrders() {
+    fun loadOrders(isRefresh: Boolean = false) {
+        if (_uiState.value.isRefreshing) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isLoading = !isRefresh && it.orders.isEmpty(),
+                    isRefreshing = isRefresh,
+                    errorMessage = null
+                )
+            }
 
             orderRepository.getOrders()
                 .onSuccess { orders ->
                     _uiState.update {
-                        it.copy(isLoading = false, orders = orders)
+                        it.copy(
+                            isLoading = false,
+                            isRefreshing = false,
+                            orders = orders
+                        )
                     }
                 }
                 .onFailure { error ->
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            isRefreshing = false,
                             errorMessage = error.message ?: "Failed to load orders"
                         )
                     }
                 }
         }
     }
+
 }
 
 class OrderListViewModelFactory(
