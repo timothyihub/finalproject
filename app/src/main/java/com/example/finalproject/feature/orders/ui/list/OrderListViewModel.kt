@@ -15,11 +15,11 @@ class OrderListViewModel(private val orderRepository: OrderRepository) : ViewMod
     val uiState: StateFlow<OrderListUiState> = _uiState.asStateFlow()
 
     fun loadOrders(isRefresh: Boolean = false) {
-        if (_uiState.value.isRefreshing) return
+        if (_uiState.value.isRefreshing || _uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
-                    isLoading = !isRefresh && it.orders.isEmpty(),
+                    isLoading = !isRefresh,
                     isRefreshing = isRefresh,
                     errorMessage = null
                 )

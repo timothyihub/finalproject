@@ -11,15 +11,4 @@ data class OrderLineDto(
     val requiredQuantity: Int,
     val pickedQuantity: Int,
     val price: Double
-) {
-    fun toDomain(): OrderLine {
-        return OrderLine(
-            id = id,
-            itemName = itemName,
-            location = location,
-            requiredQuantity = requiredQuantity,
-            pickedQuantity = pickedQuantity,
-            price = price
-        )
-    }
-}
+)
