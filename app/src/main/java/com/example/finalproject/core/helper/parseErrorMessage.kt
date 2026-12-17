@@ -22,9 +22,11 @@ fun Response<*>.toHttpException(fallback: String = "Request failed (${code()})")
     }
 
     val friendlyMessage = when (code()) {
-        401 -> "Session expired. Please log in again."
+        401 -> serverMessage ?: "Session expired. Please log in again."
         403 -> serverMessage ?: "Access denied (403). You lack permission for this action."
-        409 -> serverMessage ?: "Conflict (409). Quantities changed or request conflicted—order refreshed."
+        409 -> serverMessage
+            ?: "Conflict (409). Quantities changed or request conflicted—order refreshed."
+
         in 500..599 -> "Server error (${code()}). Please try again shortly."
         else -> serverMessage ?: fallback
     }

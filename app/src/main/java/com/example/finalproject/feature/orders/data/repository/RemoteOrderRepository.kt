@@ -19,7 +19,7 @@ class RemoteOrderRepository(
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!.map { it.toDomain() })
             } else {
-                Result.failure(Exception(response.toHttpException("Failed to load orders")))
+                Result.failure(response.toHttpException("Failed to load orders"))
             }
         } catch (e: Exception) {
             e.toFailureResult()
@@ -32,7 +32,7 @@ class RemoteOrderRepository(
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!.toDomain())
             } else {
-                Result.failure(Exception(response.toHttpException("Failed to load order details")))
+                Result.failure(response.toHttpException("Failed to load order details"))
             }
         } catch (e: Exception) {
             e.toFailureResult()
@@ -54,7 +54,7 @@ class RemoteOrderRepository(
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!.toDomain())
             } else {
-                Result.failure(Exception(response.toHttpException("Failed to confirm pick")))
+                Result.failure(response.toHttpException("Failed to confirm pick"))
             }
         } catch (e: CancellationException) {
             throw e

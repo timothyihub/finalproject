@@ -26,7 +26,7 @@ class RemoteAuthRepository(
                 tokenManager.saveToken(token)
                 Result.success(Unit)
             } else {
-                Result.failure(Exception(response.toHttpException("Login failed")))
+                Result.failure(response.toHttpException("Login failed"))
             }
         } catch (e: Exception) {
             e.toFailureResult()
