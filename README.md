@@ -133,4 +133,3 @@ npm start   # Runs at http://localhost:3000
   * **Online-Only:** Local database caching (`Room`) and background sync (`WorkManager`) are deferred; an active connection is required.
   * **Manual Entry:** Hardware barcode scanner integration is deferred in favor of manual quantity input.
   * **Token Security:** Session tokens are stored in standard `SharedPreferences` without hardware keystore encryption or automated refresh-token rotation.
-  * **Cleartext HTTP:** Network security config permits cleartext HTTP specifically for local mock server testing (`10.0.2.2`); HTTPS is required for production deployment.
