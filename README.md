@@ -112,7 +112,7 @@ com.example.finalproject
 ### Starting the Backend
 ```bash
 cd mock-server
-npm start   # Runs at http://localhost:3000 (use http://10.0.2 on Android Emulator)
+npm start   # Runs at http://localhost:3000
 ```
 
 ### Building & Running the Android App
