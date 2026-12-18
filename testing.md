@@ -3,7 +3,7 @@
 **Test Date:** 17-12-2026 to 18-12-2026  
 **Tester:** Timothy Hanny Fusanto  
 **Environment:** Medium Phone API 37.0 / Android Studio  
-**Backend / API:** Local Node.js + SQLite Mock Warehouse API (`http://10.0.2`)  
+**Backend / API:** Local Node.js + SQLite Mock Warehouse API (`http://localhost`)  
 **App Build:** Debug APK (`app-debug.apk`)  
 
 ---
