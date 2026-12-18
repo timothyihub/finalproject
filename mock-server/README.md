@@ -7,6 +7,7 @@ cd mock-server
 npm start          # http://localhost:3000  (PORT=4000 npm start to change)
 npm test           # in a second terminal: 36 end-to-end checks (it RESETS the database, so not mid-demo)
 npm run reset-db   # with the server stopped: put the seed data back
+npm run clear-orders   # empty the order list; accounts and logins are kept (works while the server runs)
 ```
 
 The database file is `mock-server/data/warehouse.db`. It is created and seeded on the first start, and data survives restarts.

@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "reset-db": "node --disable-warning=ExperimentalWarning -e \"require('./db').seed(require('./db').open()); console.log('Database reset to seed data')\"",
+    "clear-orders": "node --disable-warning=ExperimentalWarning -e \"const s = require('./db'); console.log('Orders removed: ' + s.clearOrders(s.open()))\"",
     "test": "node smoke-test.js"
   }
 }

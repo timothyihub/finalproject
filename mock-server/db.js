@@ -152,4 +152,13 @@ function seed(db) {
   });
 }
 
-module.exports = { open, seed, transaction, verifyPassword, DB_PATH, SEED_USERS };
+// Empties the order list (with its lines and picks). Users and sessions are kept, so logins still work.
+// Returns how many orders were removed.
+function clearOrders(db) {
+  return transaction(db, () => {
+    db.exec('DELETE FROM picks; DELETE FROM order_lines;');
+    return Number(db.prepare('DELETE FROM orders').run().changes);
+  });
+}
+
+module.exports = { open, seed, clearOrders, transaction, verifyPassword, DB_PATH, SEED_USERS };
