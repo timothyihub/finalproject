@@ -1,5 +1,6 @@
 package com.example.finalproject.feature.orders.ui.list
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,21 +19,30 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import com.example.finalproject.R
 import com.example.finalproject.core.helper.dateFormatter
 import com.example.finalproject.core.ui.components.AppRefreshContainer
+import com.example.finalproject.feature.orders.model.OrderStatus
 import com.example.finalproject.feature.orders.model.SampleOrders
 
 @Composable
@@ -41,18 +51,57 @@ fun OrderListScreen(
     uiState: OrderListUiState,
     onNavigateDetails: (String) -> Unit,
     onRetry: () -> Unit = {},
-    onRefresh: () -> Unit = {}
+    onRefresh: () -> Unit = {},
+    onStatusFilterChange: (OrderStatus?) -> Unit = {}
 ) {
+    var expanded by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(12.dp)
     ) {
-        Text(
-            text = "Order List",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)
-        )
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Absolute.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Order List",
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)
+            )
+
+            Box() {
+                Button(
+                    onClick = { expanded = true }
+                ) {
+                    Text("Filter: ${uiState.selectedStatus?.displayName ?: "All"}")
+                    Icon(
+                        painter = painterResource(R.drawable.arrow_drop_down_24px),
+                        contentDescription = null,
+                        tint = Color.White
+                    )
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("All") },
+                        onClick = {
+                            onStatusFilterChange(null)
+                            expanded = false
+                        }
+                    )
+                    OrderStatus.entries.forEach { status ->
+                        DropdownMenuItem(
+                            text = { Text(status.displayName) },
+                            onClick = {
+                                onStatusFilterChange(status)
+                                expanded = false
+                            }
+                        )
+                    }
+                }
+            }
+        }
 
         Box(modifier = Modifier.fillMaxSize()) {
             when {
@@ -81,7 +130,7 @@ fun OrderListScreen(
                     }
                 }
 
-                uiState.orders.isEmpty() -> {
+                uiState.filteredOrders.isEmpty() -> {
                     AppRefreshContainer(
                         isRefreshing = uiState.isRefreshing,
                         onRefresh = onRefresh,
@@ -150,7 +199,7 @@ fun OrderListScreen(
                                 HorizontalDivider()
                             }
 
-                            items(uiState.orders, key = { it.id }) { order ->
+                            items(uiState.filteredOrders, key = { it.id }) { order ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier

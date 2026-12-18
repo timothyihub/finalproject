@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.finalproject.feature.orders.data.repository.OrderRepository
+import com.example.finalproject.feature.orders.model.OrderStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +48,9 @@ class OrderListViewModel(private val orderRepository: OrderRepository) : ViewMod
         }
     }
 
+    fun onStatusFilterChange(status: OrderStatus?) {
+        _uiState.update { it.copy(selectedStatus = status) }
+    }
 }
 
 class OrderListViewModelFactory(

@@ -15,6 +15,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.finalproject.core.di.AppContainer
 import com.example.finalproject.core.ui.components.Navbar
+import com.example.finalproject.feature.orders.model.OrderStatus
 import com.example.finalproject.feature.orders.ui.detail.OrderDetailsScreen
 import com.example.finalproject.feature.orders.ui.detail.OrderDetailsViewModel
 import com.example.finalproject.feature.orders.ui.detail.OrderDetailsViewModelFactory
@@ -110,7 +111,8 @@ fun AppNavigation(appContainer: AppContainer, modifier: Modifier = Modifier) {
                         uiState = uiState,
                         onNavigateDetails = { orderId -> backStack.add(OrderDetail(orderId)) },
                         onRetry = { viewModel.loadOrders() },
-                        onRefresh = { viewModel.loadOrders(isRefresh = true) }
+                        onRefresh = { viewModel.loadOrders(isRefresh = true) },
+                        onStatusFilterChange = { status -> viewModel.onStatusFilterChange(status) }
                     )
                 }
 
