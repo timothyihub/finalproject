@@ -32,24 +32,27 @@ In addition to the baseline functional requirements, two UX enhancements were in
 ## 3. Architecture & Code Structure
 The app follows **MVVM + Repository** architecture with manual dependency injection (`AppContainer`) and **Jetpack Navigation 3**:
 
+### Project Structure
 ```text
 com.example.finalproject
 ├── core
-│   ├── di/            # AppContainer (Retrofit, OkHttp, Repositories, TokenManager)
-│   ├── helper/        # AppException, date formatters
-│   ├── navigation/    # Navigation 3 NavDisplay, backStack, 401 sessionExpired listener
-│   └── ui/components/ # Reusable Navbar, AppRefreshContainer
+│   ├── di/            # AppContainer (manual dependency injection)
+│   ├── helper/        # DateFormatter and API error message parsers
+│   ├── navigation/    # Navigation 3 setup (AppNavigation, Routes)
+│   ├── network/       # NetworkClient, AuthInterceptor, TokenManager
+│   └── ui/            # Theme, Color, Type, and reusable components (Navbar, AppRefreshContainer)
 ├── feature
-│   ├── auth/          # Login DTOs, AuthRepository, LoginViewModel, LoginScreen
+│   ├── auth/
+│   │   ├── data/      # AuthApiService, Login DTOs, AuthRepository (Remote & Fake)
+│   │   └── ui/        # LoginScreen, LoginUiState, LoginViewModel
 │   └── orders/
-│       ├── data/      # OrderApiService, DTOs (@Serializable), OrderRepository
-│       ├── model/     # Domain models (Order, OrderLine, OrderStatus, PickingRequest)
-│       └── ui/
-│           ├── list/    # OrderListViewModel, OrderListUiState, OrderListScreen
-│           ├── detail/  # OrderDetailsViewModel, OrderDetailsScreen
-│           └── picking/ # OrderPickingViewModel, OrderPickingScreen
-└── ui/                # Theme and Login screen composables
+│       ├── data/      # OrderApiService, Order/Picking DTOs, OrderMappers, OrderRepository (Remote & Fake)
+│       ├── model/     # Domain models (Order, OrderLine, PickingRequest)
+│       └── ui/        # Sub-packages for list/, detail/, and picking/ (Screen, UiState, ViewModel)
+├── MainActivity.kt
+└── WarehouseApplication.kt
 ```
+
 
 ### Key Architectural Decisions
 * **DTO vs. Domain Separation:** `@Serializable` DTOs (`OrderLineDto`, `LoginResponseDto`) isolate JSON serialization rules in the data layer and map via `.toDomain()` into clean domain models (`Order`, `OrderLine`) used by ViewModels and Compose UI.
