@@ -13,7 +13,7 @@ This application is a native Android Warehouse Management System (WMS) prototype
 * **Authentication & Session Management:** Token-based login/logout with persistent token storage (`SharedPreferences`), automatic `Authorization: Bearer <access_token>` header injection via `AuthInterceptor`, and global `401 Unauthorized` session expiry redirection.
 * **Order Listing & Details:** Fetches real-time order headers and line items (bin locations, required, picked, and remaining quantities) mapped cleanly from `@Serializable` DTOs to domain models.
 * **Partial & Full Picking:** Client-side validation (rejecting empty, zero, negative, non-numeric, and excess quantities) paired with server-authoritative confirmation (`POST /api/orders/{id}/picks`) and automatic state refresh.
-* **Resilience & Idempotency:** Disables duplicate submissions per order line while in-flight, attaches a per-attempt UUID `requestId` to safely handle network timeouts/retries (`Idempotent-Replayed: true`), and refreshes server state on uncertain failures before retrying.
+* **Resilience & Idempotency:** Disables duplicate submissions per order line while in-flight, attaches a per-attempt UUID `requestId` to safely handle network timeouts/retries and refreshes server state on uncertain failures before retrying.
 
 ---
 
