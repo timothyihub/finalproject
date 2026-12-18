@@ -117,7 +117,7 @@ npm start   # Runs at http://localhost:3000 (use http://10.0.2 on Android Emulat
 
 ### Building & Running the Android App
 1. Open the Android project root in **Android Studio** and let Gradle sync.
-2. Confirm `BASE_URL` in `NetworkClient` / `AppContainer` is set to `http://10.0.2` (for emulator) or `http://<LAN-IP>:3000/` (for physical device).
+2. Confirm `BASE_URL` in `NetworkClient` / `AppContainer` is set to `http://localhost:3000`.
 3. Click **Run (`Shift + F10`)**, or install the debug APK located at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ### Test Accounts
@@ -125,12 +125,10 @@ npm start   # Runs at http://localhost:3000 (use http://10.0.2 on Android Emulat
 | Role | Username / Email | Password | Permissions |
 | :--- | :--- | :--- | :--- |
 | **Picker** | `picker@example.com` | `password123` | Full access (view orders and confirm picks) |
-| **Viewer** | `viewer@example.com` | `password123` | Read-only (confirming picks returns `403 Forbidden`) |
-
 ---
 
 ## 6. Quality Assurance & Known Limitations
-* **Test Evidence:** Full manual test results (`TC-01A` to `TC-10`) and resolved defects (`DEF-01`, `DEF-02`) are documented in `docs/TEST_RESULTS.md`.
+* **Test Evidence:** Full manual test results (`TC-01A` to `TC-10`) and resolved defects (`DEF-01`, `DEF-02`) are documented in `docs/testing.md`.
 * **Prototype Scope Boundaries:**
   * **Online-Only:** Local database caching (`Room`) and background sync (`WorkManager`) are deferred; an active connection is required.
   * **Manual Entry:** Hardware barcode scanner integration is deferred in favor of manual quantity input.
