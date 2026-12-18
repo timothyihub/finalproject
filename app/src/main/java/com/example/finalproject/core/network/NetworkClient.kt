@@ -3,6 +3,7 @@ package com.example.finalproject.core.network
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -24,6 +25,29 @@ class NetworkClient(tokenManager: TokenManager) {
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(AuthInterceptor(tokenManager))
         .addInterceptor(loggingInterceptor)
+        // tc-07
+//        .addInterceptor { chain ->
+//            if (chain.request().method == "POST") {
+//                Thread.sleep(3000) // Simulates 3s mobile network latency
+//            }
+//            chain.proceed(chain.request())
+//        }
+        //tc-08
+//        .addInterceptor { chain ->
+//            val request = chain.request()
+//            if (request.url.encodedPath.contains("/orders")) {
+//                okhttp3.Response.Builder()
+//                    .request(request)
+//                    .protocol(okhttp3.Protocol.HTTP_1_1)
+//                    .code(401)
+//                    .message("Unauthorized")
+//                    .body("""{"message":"Token expired"}""".toResponseBody("application/json".toMediaType()))
+//                    .build()
+//            } else {
+//                chain.proceed(request)
+//            }
+//        }
+
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
