@@ -16,7 +16,7 @@ The database file is `mock-server/data/warehouse.db`. It is created and seeded o
 
 | Where the app runs | Retrofit base URL |
 |---|---|
-| Android emulator | `http://10.0.2.2:3000/` |
+| Android emulator | `http://localhost:3000 or http://10.0.2.2:3000/` |
 | Phone on the same Wi-Fi | `http://<your computer's LAN IP>:3000/` (the server prints it at startup) |
 
 Keep the trailing `/`, because Retrofit needs it.
@@ -139,10 +139,3 @@ The server is plain HTTP, and the app currently blocks it in two ways:
 
 1. `AndroidManifest.xml` has no `<uses-permission android:name="android.permission.INTERNET" />`.
 2. Cleartext HTTP is blocked by default since API 28. Add `res/xml/network_security_config.xml` that allows `10.0.2.2` (and your LAN IP if you use a phone), and reference it with `android:networkSecurityConfig` on `<application>`.
-
-Then, from the study plan:
-
-- Day 6: Retrofit with the base URL above.
-- Day 7: an OkHttp interceptor that adds `Authorization: Bearer <token>`, plus a 401 handler that clears the token and returns to login.
-- Day 8: DTOs that match the JSON above, mapped to `Order` and `OrderLine`.
-- Day 10: `RemoteOrderRepository.confirmPicking` posts to `/api/orders/{id}/picks`.
