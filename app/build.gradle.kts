@@ -21,6 +21,9 @@ android {
     }
 
     buildTypes {
+        create("customDebugType") {
+            isDebuggable = true
+        }
         release {
             optimization {
                 enable = true

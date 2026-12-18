@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 
 class NetworkClient(tokenManager: TokenManager) {
 
-    private val BASE_URL = "http://localhost:3000/"
+    private val BASE_URL = "http://192.168.0.206:3000" // Use "http://192.168..." if 10.0.2.2 is blocked by local VPN/firewall
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -25,29 +25,6 @@ class NetworkClient(tokenManager: TokenManager) {
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(AuthInterceptor(tokenManager))
         .addInterceptor(loggingInterceptor)
-        // tc-07
-//        .addInterceptor { chain ->
-//            if (chain.request().method == "POST") {
-//                Thread.sleep(3000) // Simulates 3s mobile network latency
-//            }
-//            chain.proceed(chain.request())
-//        }
-        //tc-08
-//        .addInterceptor { chain ->
-//            val request = chain.request()
-//            if (request.url.encodedPath.contains("/orders")) {
-//                okhttp3.Response.Builder()
-//                    .request(request)
-//                    .protocol(okhttp3.Protocol.HTTP_1_1)
-//                    .code(401)
-//                    .message("Unauthorized")
-//                    .body("""{"message":"Token expired"}""".toResponseBody("application/json".toMediaType()))
-//                    .build()
-//            } else {
-//                chain.proceed(request)
-//            }
-//        }
-
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
