@@ -168,3 +168,30 @@ All errors return a uniform JSON body where `message` is surfaced cleanly in the
 ---
 
 ## 6. Simulating Failures & Resilience Testing (`__mock/chaos`)
+Dev-only chaos endpoints allow testing loading states, double-tap protection, uncertain `POST` outcomes, and `401` expiry during demos:
+
+```bash
+# Add 3s latency to every API call (verify loading spinners & double-tap button disable)
+curl -X POST http://localhost:3000/__mock/chaos -H "Content-Type: application/json" -d "{\"delayMs\":3000}"
+
+# Force next request to fail (401, 403, 409, 500, 503, "timeout", or "drop")
+curl -X POST http://localhost:3000/__mock/chaos -H "Content-Type: application/json" -d "{\"fail\":\"503\"}"
+
+# Uncertain POST: server SAVES the pick in SQLite, but drops the HTTP response (verifies server refresh/idempotency)
+curl -X POST http://localhost:3000/__mock/chaos -H "Content-Type: application/json" -d "{\"pickAfterCommit\":\"timeout\"}"
+
+curl -X POST http://localhost:3000/__mock/expire-sessions   # Invalidate all tokens -> triggers 401 redirect
+curl -X DELETE http://localhost:3000/__mock/chaos           # Clear all chaos rules
+curl -X POST http://localhost:3000/__mock/reset             # Reseed SQLite database & clear chaos
+```
+
+---
+
+## 7. Quality Assurance & Known Limitations
+* **Test Evidence:** Full manual test results (`TC-01A` to `TC-10`) and resolved defects (`DEF-01`, `DEF-02`) are documented in `docs/TEST_RESULTS.md`.
+* **Prototype Scope Boundaries:**
+  * **Online-Only:** Local database caching (`Room`) and background sync (`WorkManager`) are deferred; an active connection is required.
+  * **Manual Entry:** Hardware barcode scanner integration is deferred in favor of manual quantity input.
+  * **Token Security:** Session tokens are stored in standard `SharedPreferences` without hardware keystore encryption or automated refresh-token rotation.
+  * **Cleartext HTTP:** `network_security_config.xml` permits cleartext HTTP for local development (`10.0.2.2` / local LAN IP); HTTPS is required for production deployment.
+

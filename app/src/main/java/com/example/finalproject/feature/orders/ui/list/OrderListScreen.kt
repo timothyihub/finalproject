@@ -1,6 +1,5 @@
 package com.example.finalproject.feature.orders.ui.list
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,7 +70,7 @@ fun OrderListScreen(
                 modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)
             )
 
-            Box() {
+            Box {
                 Button(
                     onClick = { expanded = true }
                 ) {
