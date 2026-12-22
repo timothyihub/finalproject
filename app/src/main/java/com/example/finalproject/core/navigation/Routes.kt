@@ -14,3 +14,6 @@ data class OrderDetail(val orderId: String) : NavKey
 
 @Serializable
 data class OrderPicking(val orderId: String) : NavKey
+
+@Serializable
+data class OrderActivityLog(val orderId: String) : NavKey

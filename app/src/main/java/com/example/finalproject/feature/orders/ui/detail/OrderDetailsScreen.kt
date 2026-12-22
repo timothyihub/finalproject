@@ -20,7 +20,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.example.finalproject.R
 import com.example.finalproject.core.helper.dateFormatter
 import com.example.finalproject.core.ui.components.AppRefreshContainer
+import com.example.finalproject.core.ui.components.OrderStatusBadge
 import com.example.finalproject.feature.orders.model.OrderStatus
 import com.example.finalproject.feature.orders.model.SampleOrders
 
@@ -137,7 +137,7 @@ fun OrderDetailsScreen(
                                                     style = MaterialTheme.typography.titleMedium,
                                                     fontWeight = FontWeight.Bold
                                                 )
-                                                StatusBadge(status = order.status)
+                                                OrderStatusBadge(status = order.status)
                                             }
 
                                             HorizontalDivider()
@@ -249,17 +249,18 @@ fun OrderDetailsScreen(
                             }
                         }
 
-                        if (order.status != OrderStatus.COMPLETED) {
-                            Spacer(Modifier.height(12.dp))
-                            Button(
-                                onClick = { onStartPicking(order.id) },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    if (order.status == OrderStatus.PICKING) "Continue Picking" else "Start Picking"
-                                )
-                            }
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = { onStartPicking(order.id) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (order.status == OrderStatus.PICKING) "Continue Picking"
+                                else if (order.status == OrderStatus.PENDING) "Start Picking"
+                                else "Picking Details"
+                            )
                         }
+
                     }
                 }
             }
@@ -281,31 +282,6 @@ private fun DetailRow(label: String, value: String) {
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-@Composable
-private fun StatusBadge(status: OrderStatus) {
-    val containerColor = when (status) {
-        OrderStatus.PENDING -> MaterialTheme.colorScheme.secondaryContainer
-        OrderStatus.PICKING -> MaterialTheme.colorScheme.tertiaryContainer
-        OrderStatus.COMPLETED -> MaterialTheme.colorScheme.primaryContainer
-    }
-    val contentColor = when (status) {
-        OrderStatus.PENDING -> MaterialTheme.colorScheme.onSecondaryContainer
-        OrderStatus.PICKING -> MaterialTheme.colorScheme.onTertiaryContainer
-        OrderStatus.COMPLETED -> MaterialTheme.colorScheme.onPrimaryContainer
-    }
-    Surface(
-        color = containerColor, shape = MaterialTheme.shapes.small
-    ) {
-        Text(
-            text = status.name.replace("_", " "),
-            color = contentColor,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
 }

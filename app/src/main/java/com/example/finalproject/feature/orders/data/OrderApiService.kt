@@ -1,7 +1,10 @@
 package com.example.finalproject.feature.orders.data
 
+import com.example.finalproject.feature.orders.data.dto.OrderActivityLogDto
 import com.example.finalproject.feature.orders.data.dto.OrderDto
 import com.example.finalproject.feature.orders.data.dto.PickingRequestDto
+import com.example.finalproject.feature.orders.data.dto.UndoPickRequestDto
+import com.example.finalproject.feature.orders.model.OrderActivityLog
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -26,4 +29,18 @@ interface OrderApiService {
         @Path("id") orderId: String,
         @Body request: PickingRequestDto
     ): Response<OrderDto>
+
+    @POST("api/orders/{id}/undo")
+    suspend fun undoPicking(
+        @Path("id") orderId: String,
+        @Body request: UndoPickRequestDto
+    ): Response<OrderDto>
+
+    @GET("api/orders/{id}/activity")
+    suspend fun getOrderActivityLog(
+        @Path("id") orderId: String,
+    ): Response<List<OrderActivityLogDto>>
+
+    @GET("api/activity")
+    suspend fun getActivities(): Response<List<OrderActivityLogDto>>
 }

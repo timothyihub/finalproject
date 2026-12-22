@@ -114,7 +114,20 @@ const q = {
   pickByRequestId: db.prepare('SELECT * FROM picks WHERE request_id = ?'),
   insertPick: db.prepare(`INSERT INTO picks (request_id, order_id, order_line_id, picked_quantity, user_id, created_at)
                           VALUES (?, ?, ?, ?, ?, ?)`),
+  resetPicked: db.prepare('UPDATE order_lines SET picked_quantity = 0 WHERE id = ?'),
+  activityByRequestId: db.prepare('SELECT * FROM order_activity_log WHERE request_id = ?'),
+  insertActivity: db.prepare(`INSERT INTO order_activity_log
+    (request_id, action, order_id, order_line_id, user_id, quantity, picked_before, picked_after, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
 };
+
+// Activity rows joined with the user and line they refer to, newest first.
+const ACTIVITY_SELECT = `
+  SELECT a.*, u.username, l.item_name
+  FROM order_activity_log a
+  JOIN users u ON u.id = a.user_id
+  JOIN order_lines l ON l.id = a.order_line_id`;
+const ACTIVITY_ORDER = 'ORDER BY a.created_at DESC, a.id DESC';
 
 // JSON shape mirrors the Kotlin Order / OrderLine models; dates are epoch millis.
 function lineDto(row) {
@@ -135,6 +148,21 @@ function orderDto(row, lines) {
     creationDate: row.creation_date,
     deliveryDate: row.delivery_date,
     lines: lines.map(lineDto),
+  };
+}
+
+function activityDto(row) {
+  return {
+    id: row.id,
+    action: row.action,
+    orderId: row.order_id,
+    orderLineId: row.order_line_id,
+    itemName: row.item_name,
+    quantity: row.quantity,
+    pickedBefore: row.picked_before,
+    pickedAfter: row.picked_after,
+    username: row.username,
+    createdAt: row.created_at,
   };
 }
 
@@ -261,6 +289,11 @@ async function submitPick(req, res, orderId) {
       }
       return { order: loadOrder(orderId), replayed: true };
     }
+    if (q.activityByRequestId.get(requestId)) {
+      // Already used for an undo.
+      throw new ApiError(409, 'request_id_conflict',
+        'This requestId was already used for a different action. Generate a new requestId.');
+    }
 
     const order = q.orderById.get(orderId);
     if (!order) throw new ApiError(404, 'order_not_found', `Order ${orderId} not found`);
@@ -278,8 +311,11 @@ async function submitPick(req, res, orderId) {
         { remainingQuantity: remaining, order: loadOrder(orderId) });
     }
 
+    const now = Date.now();
     q.addPicked.run(pickedQuantity, orderLineId);
-    q.insertPick.run(requestId, orderId, orderLineId, pickedQuantity, session.user_id, Date.now());
+    q.insertPick.run(requestId, orderId, orderLineId, pickedQuantity, session.user_id, now);
+    q.insertActivity.run(requestId, 'PICK', orderId, orderLineId, session.user_id, pickedQuantity,
+      line.picked_quantity, line.picked_quantity + pickedQuantity, now);
     q.setStatus.run(statusFor(q.linesByOrder.all(orderId)), orderId);
     return { order: loadOrder(orderId), replayed: false };
   });
@@ -295,6 +331,121 @@ async function submitPick(req, res, orderId) {
   }
 
   send(res, 200, result.order, result.replayed ? { 'Idempotent-Replayed': 'true' } : {});
+}
+
+// Undo: puts everything picked on one line back, so its picked quantity returns to 0
+// (whether the line was fully or partly picked). The order status is worked out again,
+// so a COMPLETED order goes back to PICKING, or to PENDING if nothing else is picked.
+async function undoPick(req, res, orderId) {
+  const session = authenticate(req);
+  if (session.role !== 'picker') {
+    throw new ApiError(403, 'forbidden', 'Your account is not allowed to undo picks');
+  }
+
+  const body = await readJson(req);
+  const { requestId, orderLineId } = body;
+
+  if (typeof requestId !== 'string' || !requestId.trim()) {
+    throw new ApiError(400, 'validation_error', 'requestId is required');
+  }
+  if (typeof orderLineId !== 'string' || !orderLineId.trim()) {
+    throw new ApiError(400, 'validation_error', 'orderLineId is required');
+  }
+  if (body.orderId !== undefined && body.orderId !== orderId) {
+    throw new ApiError(400, 'validation_error', 'orderId in the body does not match the URL');
+  }
+
+  const result = store.transaction(db, () => {
+    // Idempotency, as for picks: a retried undo is answered with the current order.
+    const previous = q.activityByRequestId.get(requestId);
+    if (previous || q.pickByRequestId.get(requestId)) {
+      const sameUndo = previous && previous.action === 'UNDO'
+        && previous.order_id === orderId && previous.order_line_id === orderLineId;
+      if (!sameUndo) {
+        throw new ApiError(409, 'request_id_conflict',
+          'This requestId was already used for a different action. Generate a new requestId.');
+      }
+      return { order: loadOrder(orderId), replayed: true };
+    }
+
+    const order = q.orderById.get(orderId);
+    if (!order) throw new ApiError(404, 'order_not_found', `Order ${orderId} not found`);
+    const line = q.lineInOrder.get(orderLineId, orderId);
+    if (!line) throw new ApiError(404, 'line_not_found', `Order line ${orderLineId} not found in order ${orderId}`);
+
+    if (line.picked_quantity === 0) {
+      throw new ApiError(409, 'nothing_to_undo', `Nothing has been picked for ${line.item_name} yet`,
+        { order: loadOrder(orderId) });
+    }
+
+    q.resetPicked.run(orderLineId);
+    q.insertActivity.run(requestId, 'UNDO', orderId, orderLineId, session.user_id, line.picked_quantity,
+      line.picked_quantity, 0, Date.now());
+    q.setStatus.run(statusFor(q.linesByOrder.all(orderId)), orderId);
+    return { order: loadOrder(orderId), replayed: false };
+  });
+
+  send(res, 200, result.order, result.replayed ? { 'Idempotent-Replayed': 'true' } : {});
+}
+
+// ---------------------------------------------------------------------------
+// Activity log
+// ---------------------------------------------------------------------------
+const ACTIONS = ['PICK', 'UNDO'];
+const DEFAULT_ACTIVITY_LIMIT = 100;
+const MAX_ACTIVITY_LIMIT = 500;
+
+// Reads the optional filters shared by both activity endpoints.
+function activityFilters(url) {
+  const filters = {};
+  const orderLineId = url.searchParams.get('orderLineId');
+  if (orderLineId) filters.orderLineId = orderLineId;
+  const action = url.searchParams.get('action');
+  if (action) {
+    filters.action = action.toUpperCase();
+    if (!ACTIONS.includes(filters.action)) {
+      throw new ApiError(400, 'validation_error', `action must be one of ${ACTIONS.join(', ')}`);
+    }
+  }
+  const username = url.searchParams.get('username');
+  if (username) filters.username = username.trim().toLowerCase();
+  const limit = url.searchParams.get('limit');
+  filters.limit = DEFAULT_ACTIVITY_LIMIT;
+  if (limit !== null) {
+    const n = Number(limit);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_ACTIVITY_LIMIT) {
+      throw new ApiError(400, 'validation_error', `limit must be a whole number from 1 to ${MAX_ACTIVITY_LIMIT}`);
+    }
+    filters.limit = n;
+  }
+  return filters;
+}
+
+function queryActivity({ orderId, orderLineId, action, username, limit }) {
+  const where = [];
+  const params = [];
+  if (orderId) { where.push('a.order_id = ?'); params.push(orderId); }
+  if (orderLineId) { where.push('a.order_line_id = ?'); params.push(orderLineId); }
+  if (action) { where.push('a.action = ?'); params.push(action); }
+  if (username) { where.push('u.username = ?'); params.push(username); }
+  const sql = `${ACTIVITY_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ${ACTIVITY_ORDER} LIMIT ?`;
+  return db.prepare(sql).all(...params, limit).map(activityDto);
+}
+
+// GET /api/activity: every order, optional ?orderId=&orderLineId=&action=&username=&limit=
+function listActivity(req, res, url) {
+  authenticate(req);
+  const filters = activityFilters(url);
+  const orderId = url.searchParams.get('orderId');
+  if (orderId) filters.orderId = orderId;
+  send(res, 200, queryActivity(filters));
+}
+
+// GET /api/orders/{id}/activity: one order, same optional filters except orderId
+function getOrderActivity(req, res, url, orderId) {
+  authenticate(req);
+  if (!q.orderById.get(orderId)) throw new ApiError(404, 'order_not_found', `Order ${orderId} not found`);
+  send(res, 200, queryActivity({ ...activityFilters(url), orderId }));
 }
 
 // ---------------------------------------------------------------------------
@@ -387,6 +538,14 @@ async function route(req, res) {
 
     match = /^\/api\/orders\/([^/]+)\/picks$/.exec(p);
     if (match && m === 'POST') return submitPick(req, res, decodeURIComponent(match[1]));
+
+    match = /^\/api\/orders\/([^/]+)\/undo$/.exec(p);
+    if (match && m === 'POST') return undoPick(req, res, decodeURIComponent(match[1]));
+
+    match = /^\/api\/orders\/([^/]+)\/activity$/.exec(p);
+    if (match && m === 'GET') return getOrderActivity(req, res, url, decodeURIComponent(match[1]));
+
+    if (p === '/api/activity' && m === 'GET') return listActivity(req, res, url);
   }
 
   throw new ApiError(404, 'not_found', `No route for ${m} ${p}`);

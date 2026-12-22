@@ -7,6 +7,7 @@ import com.example.finalproject.core.helper.AppException
 import com.example.finalproject.feature.orders.data.repository.OrderRepository
 import com.example.finalproject.feature.orders.model.OrderLine
 import com.example.finalproject.feature.orders.model.PickingRequest
+import com.example.finalproject.feature.orders.model.UndoPickingRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,10 +23,19 @@ class OrderPickingViewModel(
     private val _uiState = MutableStateFlow(OrderPickingUiState(orderId = orderId))
     val uiState: StateFlow<OrderPickingUiState> = _uiState.asStateFlow()
 
-    private val pendingRequestIds = mutableMapOf<String, String>()
+    private val pendingPickRequestIds = mutableMapOf<String, String>()
+    private val pendingUndoRequestIds = mutableMapOf<String, String>()
 
     init {
         loadOrder()
+    }
+
+    fun onMenuToggle() {
+        _uiState.update { it.copy(isMenuExpanded = !it.isMenuExpanded) }
+    }
+
+    fun onMenuDismiss() {
+        _uiState.update { it.copy(isMenuExpanded = false) }
     }
 
     fun loadOrder() {
@@ -53,7 +63,7 @@ class OrderPickingViewModel(
     }
 
     fun onQuantityChange(lineId: String, input: String) {
-        pendingRequestIds.remove(lineId)
+        pendingPickRequestIds.remove(lineId)
         _uiState.update { state ->
             state.copy(
                 quantityInputs = state.quantityInputs + (lineId to input),
@@ -67,7 +77,7 @@ class OrderPickingViewModel(
     fun onPickMax(lineId: String) {
         val line = _uiState.value.order?.lines?.find { it.id == lineId } ?: return
         if (line.remainingQuantity <= 0) return
-        pendingRequestIds.remove(lineId)
+        pendingPickRequestIds.remove(lineId)
 
         _uiState.update { state ->
             state.copy(
@@ -80,9 +90,10 @@ class OrderPickingViewModel(
     }
 
     fun onConfirmLinePick(line: OrderLine) {
-        if (line.id in _uiState.value.submittingLineIds) return
+        val current = _uiState.value
+        if (line.id in current.submittingLineIds || line.id in current.undoingLineIds) return
 
-        val rawInput = _uiState.value.quantityInputs[line.id].orEmpty().trim()
+        val rawInput = current.quantityInputs[line.id].orEmpty().trim()
         val parsedQty = rawInput.toIntOrNull()
 
         val validationError = when {
@@ -100,7 +111,7 @@ class OrderPickingViewModel(
             return
         }
 
-        val activeRequestId = pendingRequestIds.getOrPut(line.id) {
+        val activeRequestId = pendingPickRequestIds.getOrPut(line.id) {
             UUID.randomUUID().toString()
         }
 
@@ -122,7 +133,7 @@ class OrderPickingViewModel(
 
             orderRepository.confirmPicking(request)
                 .onSuccess { updatedOrder ->
-                    pendingRequestIds.remove(line.id)
+                    pendingPickRequestIds.remove(line.id)
                     _uiState.update { state ->
                         state.copy(
                             submittingLineIds = state.submittingLineIds - line.id,
@@ -135,7 +146,7 @@ class OrderPickingViewModel(
                 }
                 .onFailure { error ->
                     if (error is AppException.HttpError) {
-                        pendingRequestIds.remove(line.id)
+                        pendingPickRequestIds.remove(line.id)
                     }
 
                     _uiState.update { state ->
@@ -145,14 +156,69 @@ class OrderPickingViewModel(
                         )
                     }
 
-                    orderRepository.getOrder(orderId)
-                        .onSuccess { freshOrder ->
-                            _uiState.update { state ->
-                                state.copy(order = freshOrder)
-                            }
-                        }
+                    refreshOrderSilently()
                 }
         }
+    }
+
+    fun onUndoLinePick(line: OrderLine) {
+        val current = _uiState.value
+        if (line.pickedQuantity <= 0) return
+        if (line.id in current.submittingLineIds || line.id in current.undoingLineIds) return
+
+        val activeRequestId = pendingUndoRequestIds.getOrPut(line.id) {
+            UUID.randomUUID().toString()
+        }
+
+        val request = UndoPickingRequest(
+            requestId = activeRequestId,
+            orderId = orderId,
+            orderLineId = line.id
+        )
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    undoingLineIds = it.undoingLineIds + line.id,
+                    errorMessage = null,
+                    successMessage = null
+                )
+            }
+
+            orderRepository.undoPicking(request)
+                .onSuccess { updatedOrder ->
+                    pendingUndoRequestIds.remove(line.id)
+                    _uiState.update { state ->
+                        state.copy(
+                            undoingLineIds = state.undoingLineIds - line.id,
+                            order = updatedOrder,
+                            lineErrors = state.lineErrors - line.id,
+                            successMessage = "Undid pick for ${line.itemName}"
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    if (error is AppException.HttpError) {
+                        pendingUndoRequestIds.remove(line.id)
+                    }
+
+                    _uiState.update { state ->
+                        state.copy(
+                            undoingLineIds = state.undoingLineIds - line.id,
+                            errorMessage = error.message ?: "Failed to undo pick"
+                        )
+                    }
+
+                    refreshOrderSilently()
+                }
+        }
+    }
+
+    private suspend fun refreshOrderSilently() {
+        orderRepository.getOrder(orderId)
+            .onSuccess { freshOrder ->
+                _uiState.update { state -> state.copy(order = freshOrder) }
+            }
     }
 }
 
@@ -168,4 +234,3 @@ class OrderPickingViewModelFactory(
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }
 }
-

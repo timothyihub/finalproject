@@ -15,13 +15,15 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.finalproject.core.di.AppContainer
 import com.example.finalproject.core.ui.components.Navbar
-import com.example.finalproject.feature.orders.model.OrderStatus
 import com.example.finalproject.feature.orders.ui.detail.OrderDetailsScreen
 import com.example.finalproject.feature.orders.ui.detail.OrderDetailsViewModel
 import com.example.finalproject.feature.orders.ui.detail.OrderDetailsViewModelFactory
 import com.example.finalproject.feature.orders.ui.list.OrderListScreen
 import com.example.finalproject.feature.orders.ui.list.OrderListViewModel
 import com.example.finalproject.feature.orders.ui.list.OrderListViewModelFactory
+import com.example.finalproject.feature.orders.ui.log.OrderActivityLogScreen
+import com.example.finalproject.feature.orders.ui.log.OrderActivityLogViewModel
+import com.example.finalproject.feature.orders.ui.log.OrderActivityLogViewModelFactory
 import com.example.finalproject.feature.orders.ui.picking.OrderPickingScreen
 import com.example.finalproject.feature.orders.ui.picking.OrderPickingViewModel
 import com.example.finalproject.feature.orders.ui.picking.OrderPickingViewModelFactory
@@ -155,7 +157,36 @@ fun AppNavigation(appContainer: AppContainer, modifier: Modifier = Modifier) {
                         onConfirmLinePick = viewModel::onConfirmLinePick,
                         onNavigateBack = { backStack.removeLastOrNull() },
                         onPickMax = viewModel::onPickMax,
-                        onRetry = viewModel::loadOrder
+                        onRetry = viewModel::loadOrder,
+                        onMenuDismiss = viewModel::onMenuDismiss,
+                        onMenuToggle = viewModel::onMenuToggle,
+                        onNavigateToActivityLog = { backStack.add(OrderActivityLog(key.orderId))},
+                        onUndoLinePick = viewModel::onUndoLinePick
+                    )
+                }
+
+                entry<OrderActivityLog> { key ->
+                    val factory = remember(key.orderId, appContainer.orderRepository) {
+                        OrderActivityLogViewModelFactory(
+                            orderId = key.orderId,
+                            orderRepository = appContainer.orderRepository
+                        )
+                    }
+                    val viewModel: OrderActivityLogViewModel = viewModel(factory = factory)
+                    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+                    val topEntry = backStack.lastOrNull()
+                    LaunchedEffect(topEntry, key.orderId) {
+                        if (topEntry == key) {
+                            viewModel.loadOrderActivityLogs()
+                        }
+                    }
+
+                    OrderActivityLogScreen(
+                        uiState = uiState,
+                        onNavigateBack = { backStack.removeLastOrNull() },
+                        onRefresh = { viewModel.loadOrderActivityLogs(isRefresh = true) },
+                        onRetry = { viewModel.loadOrderActivityLogs() }
                     )
                 }
             }

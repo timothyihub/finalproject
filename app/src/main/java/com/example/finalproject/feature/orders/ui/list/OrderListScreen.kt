@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.example.finalproject.R
 import com.example.finalproject.core.helper.dateFormatter
 import com.example.finalproject.core.ui.components.AppRefreshContainer
+import com.example.finalproject.core.ui.components.OrderStatusBadge
 import com.example.finalproject.feature.orders.model.OrderStatus
 import com.example.finalproject.feature.orders.model.SampleOrders
 
@@ -213,11 +214,7 @@ fun OrderListScreen(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        Text(
-                                            text = order.status.name,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
+                                        OrderStatusBadge(status = order.status)
                                     }
                                     Text(
                                         text = dateFormatter(order.creationDate),

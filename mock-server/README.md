@@ -1,124 +1,67 @@
-# WMS Login, Orders & Picking — Android Prototype
+# Mock warehouse API
 
-**Developer:** Timothy Hanny Fusanto  
-**Platform:** Native Android (Kotlin + Jetpack Compose)  
-**Backend:** Local Node.js + SQLite Mock Warehouse API  
-**Deliverable:** 15-Day Self-Study Prototype & Technical Handover  
-
----
-
-## 1. Project Overview
-This application is a native Android Warehouse Management System (WMS) prototype built with Kotlin and Jetpack Compose. It enables warehouse operators to authenticate via REST API, browse available orders, inspect order line details, and confirm partial or full item picks with server-authoritative validation and network failure resilience.
-
-### Core Capabilities
-* **Authentication & Session Management:** Token-based login/logout with persistent token storage (`SharedPreferences`), automatic `Authorization: Bearer <access_token>` header injection via `AuthInterceptor`, and global `401 Unauthorized` session expiry redirection.
-* **Order Listing & Details:** Fetches real-time order headers and line items (bin locations, required, picked, and remaining quantities) mapped cleanly from `@Serializable` DTOs to domain models.
-* **Partial & Full Picking:** Client-side validation (rejecting empty, zero, negative, non-numeric, and excess quantities) paired with server-authoritative confirmation (`POST /api/orders/{id}/picks`) and automatic state refresh.
-* **Resilience & Idempotency:** Disables duplicate submissions per order line while in-flight, attaches a per-attempt UUID `requestId` to safely handle network timeouts/retries (`Idempotent-Replayed: true`), and refreshes server state on uncertain failures before retrying.
-
----
-
-## 2. Independent Enhancements (Day 14)
-In addition to the baseline functional requirements, two UX enhancements were independently designed and implemented:
-
-1. **Order Status Filter Dropdown (`OrderListScreen`):**
-   * Added a header dropdown menu (`All`, `Pending`, `Picking`, `Completed`) powered by a custom `displayName` property on `OrderStatus`.
-   * Implemented via Unidirectional Data Flow (UDF): `OrderListViewModel` stores `selectedStatus` in `OrderListUiState` (surviving screen rotation without extra API calls) while `filteredOrders` is reactively derived in the UI state.
-2. **Pull-to-Refresh (`AppRefreshContainer`):**
-   * Integrated Material 3 pull-to-refresh across the Order List (including the empty-list state) and Order Details screens.
-   * Separated `isRefreshing` (non-blocking top indicator when data is already visible) from `isLoading` (full-screen indicator on initial load or error retry) to prevent stale-data flashes.
-
----
-
-## 3. Android Architecture & Project Structure
-The app follows **MVVM + Repository** architecture with manual dependency injection (`AppContainer`) and **Jetpack Navigation 3**:
-
-```text
-com.example.finalproject
-├── core
-│   ├── di/            # AppContainer (manual dependency injection)
-│   ├── helper/        # DateFormatter and API error message parsers
-│   ├── navigation/    # Navigation 3 setup (AppNavigation, Routes)
-│   ├── network/       # NetworkClient, AuthInterceptor, TokenManager
-│   └── ui/            # Theme, Color, Type, and reusable components (Navbar, AppRefreshContainer)
-├── feature
-│   ├── auth/
-│   │   ├── data/      # AuthApiService, Login DTOs, AuthRepository (Remote & Fake)
-│   │   └── ui/        # LoginScreen, LoginUiState, LoginViewModel
-│   └── orders/
-│       ├── data/      # OrderApiService, Order/Picking DTOs, OrderMappers, OrderRepository (Remote & Fake)
-│       ├── model/     # Domain models (Order, OrderLine, OrderStatus, PickingRequest)
-│       └── ui/        # Sub-packages for list/, detail/, and picking/ (Screen, UiState, ViewModel)
-├── MainActivity.kt
-└── WarehouseApplication.kt
-```
-
-### Key Architectural Decisions
-* **DTO vs. Domain Separation:** `@Serializable` DTOs (`LoginResponseDto`, `OrderDto`, `OrderLineDto`, `PickingRequestDto`) isolate JSON serialization rules in the data layer and map via `OrderMappers` into clean domain models (`Order`, `OrderLine`).
-* **Repository Abstraction:** `AuthRepository` and `OrderRepository` interfaces decouple ViewModels from data sources, supporting both `Remote` API implementations and `Fake` mock implementations.
-* **Reactive State & One-Time Events:** Screens observe immutable `StateFlow<UiState>` via `collectAsStateWithLifecycle()`, while global `401` session expiration is broadcast from `TokenManager` via `SharedFlow` to reset the navigation back stack safely.
-* **Idempotent Picking:** `OrderPickingViewModel` tracks active `UUID` request IDs per order line in memory, reusing the exact `requestId` across network timeouts and clearing it only upon server confirmation or definitive `4xx` rejection.
-
----
-
-## 4. Setup & Running Instructions
-
-### Step 1: Start the Mock Warehouse API (`mock-server`)
-A small backend for the picking app with bearer token login, orders, and pick confirmation backed by SQLite. It requires zero npm installs and uses only Node's built-in `http` and `sqlite` modules (**Node 22.13+** required).
+A small backend for the picking app. It has login with bearer tokens, orders, pick confirmation, undo, and an activity log, and it stores data in SQLite. It needs no installs: it uses only Node's built-in `http` and `sqlite` modules (Node 22.13 or newer; tested on 24.1).
 
 ```bash
 cd mock-server
-npm start              # Starts at http://localhost:3000 (use PORT=4000 npm start to change)
-npm test               # In a second terminal: 36 end-to-end checks (RESETS the database—do not run mid-demo)
-npm run reset-db       # With the server stopped: restore initial seed data
-npm run clear-orders   # Empty the order list while keeping accounts/logins (works while server runs)
+npm start          # http://localhost:3000  (PORT=4000 npm start to change)
+npm test           # in a second terminal: 55 end-to-end checks (it RESETS the database, so not mid-demo)
+npm run reset-db   # with the server stopped: put the seed data back
+npm run clear-orders   # empty the order list; accounts and logins are kept (works while the server runs)
 ```
-The SQLite database file is created at `mock-server/data/warehouse.db` on first launch and persists across server restarts.
 
-### Step 2: Configure Base URL & Run the Android App
-1. Open the Android project root in **Android Studio** (Ladybug or newer, JDK 17+) and let Gradle sync.
-2. Verify `BASE_URL` in `NetworkClient` / `AppContainer` (always keep the trailing `/` for Retrofit):
+The database file is `mock-server/data/warehouse.db`. It is created and seeded on the first start, and data survives restarts. A database made before the undo and activity-log changes gets the new table on the next start but stays empty, without the `picker2` login, until you run `npm run reset-db` (or `POST /__mock/reset`).
 
-| Where the app runs | Retrofit base URL | Notes |
-| :--- | :--- | :--- |
-| **Android Emulator** | `http://10.0.2.2:3000/` | Standard emulator alias for host PC (`localhost` inside Android refers to the device itself). |
-| **Physical Phone / LAN Fallback** | `http://<your computer's LAN IP>:3000/` | Printed by `mock-server` at startup. Add the IP to `res/xml/network_security_config.xml` if `10.0.2.2` is blocked by a local VPN/firewall. |
+## Base URL from the app
 
-3. Click **Run (`Shift + F10`)**, or install the debug APK located at `app/build/outputs/apk/debug/app-debug.apk`.
+| Where the app runs | Retrofit base URL |
+|---|---|
+| Android emulator | `http://10.0.2.2:3000/` |
+| Phone on the same Wi-Fi | `http://<your computer's LAN IP>:3000/` (the server prints it at startup) |
 
-### Test Accounts
+Keep the trailing `/`, because Retrofit needs it.
 
-| Username | Password | Role | Permissions |
-| :--- | :--- | :--- | :--- |
-| `picker@example.com` | `password123` | `picker` | Full access (view orders and confirm picks) |
-| `viewer@example.com` | `password123` | `viewer` | Read-only (confirming picks returns **403**) |
+## Test accounts
 
----
+| Username | Password | Role |
+|---|---|---|
+| `picker@example.com` | `password123` | `picker`: can confirm and undo picks |
+| `picker2@example.com` | `password123` | `picker`: a second picker, so the activity log shows who did what |
+| `viewer@example.com` | `password123` | `viewer`: read-only, picking and undo return **403** (can read the activity log) |
 
-## 5. API Contract & Payloads
+## Endpoints
 
-Every `/api/orders*` request requires `Authorization: Bearer <access_token>`.
+Every `/api/orders*` and `/api/activity` call needs `Authorization: Bearer <access_token>`.
 
 | Method | Path | Use |
-| :--- | :--- | :--- |
-| `POST` | `/api/auth/login` | Log in and receive a bearer token (`1 hour` TTL by default). |
-| `POST` | `/api/auth/logout` | End the session (`204 No Content`). |
-| `GET` | `/api/orders` | List orders newest first (`PENDING`, `PICKING`, `COMPLETED`). Optional `?status=...` |
-| `GET` | `/api/orders/{id}` | Retrieve one order with its line items. |
-| `POST` | `/api/orders/{id}/picks` | Confirm a pick on one line; returns the updated order. |
+|---|---|---|
+| POST | `/api/auth/login` | Log in and get a token |
+| POST | `/api/auth/logout` | End the session (204) |
+| GET | `/api/orders` | List orders, newest first. Optional `?status=PENDING\|PICKING\|COMPLETED` |
+| GET | `/api/orders/{id}` | One order with its lines |
+| POST | `/api/orders/{id}/picks` | Confirm a pick on one line. Returns the updated order |
+| POST | `/api/orders/{id}/undo` | Reset one line's picked quantity to 0. Returns the updated order |
+| GET | `/api/orders/{id}/activity` | Pick and undo history of one order, newest first |
+| GET | `/api/activity` | Pick and undo history of every order, newest first |
 
-### `POST /api/auth/login`
-**Request (`LoginRequestDto`):**
+### POST /api/auth/login
+
+The request matches `LoginRequestDto`. `email` is also accepted in place of `username`.
+
 ```json
 { "username": "picker@example.com", "password": "password123" }
 ```
-**Response (`200 OK` — `LoginResponseDto`):**
+
+Response 200, with exactly the two fields of `LoginResponseDto`. Tokens last one hour by default:
+
 ```json
 { "access_token": "q0Ql0…", "token_type": "Bearer" }
 ```
 
-### `GET /api/orders` & `GET /api/orders/{id}`
-Dates are epoch milliseconds (`Date(creationDate)`). Seed data includes `ORD-1001` to `ORD-1005`.
+### GET /api/orders and GET /api/orders/{id}
+
+The fields match the Kotlin `Order` and `OrderLine` models. **Dates are epoch milliseconds**, so map them with `Date(creationDate)`. `/api/orders` returns a JSON array of these objects.
+
 ```json
 {
   "id": "ORD-1002",
@@ -126,72 +69,116 @@ Dates are epoch milliseconds (`Date(creationDate)`). Seed data includes `ORD-100
   "creationDate": 1733990400000,
   "deliveryDate": 1734163200000,
   "lines": [
-    {
-      "id": "LINE-201",
-      "itemName": "Industrial Safety Gloves",
-      "location": "Aisle 4 - Bin D2",
-      "requiredQuantity": 10,
-      "pickedQuantity": 6,
-      "price": 12
-    }
+    { "id": "LINE-201", "itemName": "Industrial Safety Gloves", "location": "Aisle 4 - Bin D2",
+      "requiredQuantity": 10, "pickedQuantity": 6, "price": 12 }
   ]
 }
 ```
 
-### `POST /api/orders/{id}/picks`
-**Request (`PickingRequest`):**
+Successful responses contain only the fields shown, so DTOs with exactly these fields parse with a default `Json`. Whole-number prices arrive without a decimal point (`12`, not `12.0`), and they still parse into a `Double`.
+
+The seed data is the same as `SampleOrders.kt` (ORD-1001 to ORD-1003), plus two more pending orders (ORD-1004, ORD-1005). The activity log is seeded with the history behind those quantities (see below).
+
+### POST /api/orders/{id}/picks
+
+The body is `PickingRequest`. `orderId` is optional, but if you send it, it must match the URL.
+
 ```json
 { "requestId": "3f0c…uuid", "orderId": "ORD-1001", "orderLineId": "LINE-101", "pickedQuantity": 2 }
 ```
-* Returns `200 OK` with the **updated order**. Server automatically transitions order status (`PENDING` -> `PICKING` -> `COMPLETED`).
-* **`requestId` Idempotency:** Re-sending the same `requestId` does not double-pick (`200 OK` + `Idempotent-Replayed: true`). Reusing a `requestId` with different line/quantity parameters returns `409 Conflict`.
 
-### Error Responses
-All errors return a uniform JSON body where `message` is surfaced cleanly in the UI:
+The response is 200 with the **updated order**, in the same shape as GET. The server works out the status itself: PENDING, then PICKING, then COMPLETED once every line is fully picked.
+
+**`requestId` is an idempotency key.** Sending the same `requestId` again does not pick twice: the server answers 200 with the current order and the header `Idempotent-Replayed: true`. Reusing a `requestId` with a different line or quantity returns 409. Make a new UUID for each new pick, and reuse it only when retrying that same pick.
+
+### POST /api/orders/{id}/undo
+
+Puts back everything picked on one line: its `pickedQuantity` goes back to **0**, whether the line was fully or partly picked (required 5, picked 3 or 5, undo, picked 0). The body has the same shape as a pick, without the quantity:
+
 ```json
-{
-  "error": "exceeds_remaining",
-  "message": "Cannot pick 4: only 3 remaining for Wireless Barcode Scanner",
-  "details": { "remainingQuantity": 3, "order": { "...": "current order" } }
-}
+{ "requestId": "7b1e…uuid", "orderId": "ORD-1002", "orderLineId": "LINE-201" }
 ```
 
-| Status | `error` | Trigger Condition |
-| :--- | :--- | :--- |
-| `400` | `validation_error`, `invalid_json` | Missing fields, or quantity `<= 0` / non-integer |
-| `401` | `invalid_credentials` | Wrong username or password |
-| `401` | `missing_token`, `invalid_token`, `token_expired` | Missing, invalid, or expired token (triggers redirect to Login) |
-| `403` | `forbidden` | `viewer` account attempted to confirm a pick |
-| `404` | `order_not_found`, `line_not_found`, `not_found` | Unknown order, line, or endpoint |
-| `409` | `exceeds_remaining`, `order_completed`, `request_id_conflict` | Stale remaining quantity, already-completed order, or mismatched `requestId` reuse |
+The response is 200 with the **updated order**. The status is worked out again, so a COMPLETED order goes back to PICKING, or to PENDING when nothing else on it is picked. Undo is allowed on completed orders.
 
----
+`requestId` works as for picks: sending the same undo again answers 200 with `Idempotent-Replayed: true` and does not log a second undo. A `requestId` already used for a pick, or for an undo of another line, returns 409 `request_id_conflict`. Undoing a line with nothing picked returns 409 `nothing_to_undo`.
 
-## 6. Simulating Failures & Resilience Testing (`__mock/chaos`)
-Dev-only chaos endpoints allow testing loading states, double-tap protection, uncertain `POST` outcomes, and `401` expiry during demos:
+### GET /api/orders/{id}/activity and GET /api/activity
+
+Every accepted pick and undo is recorded in the same transaction as the change, with who did it and when. Both endpoints return a JSON array, newest first:
+
+```json
+[
+  { "id": 5, "action": "UNDO", "orderId": "ORD-1002", "orderLineId": "LINE-201",
+    "itemName": "Industrial Safety Gloves", "quantity": 4, "pickedBefore": 4, "pickedAfter": 0,
+    "username": "picker2@example.com", "createdAt": 1733995800000 }
+]
+```
+
+- `action` is `PICK` or `UNDO`. `quantity` is the number of units picked, or put back by the undo.
+- `pickedBefore` and `pickedAfter` are the line's picked quantity around the action. `createdAt` is epoch milliseconds.
+- Optional query filters on both: `?orderLineId=LINE-201`, `?action=PICK|UNDO`, `?username=picker2@example.com`, `?limit=` (1 to 500, default 100). `/api/activity` also takes `?orderId=`.
+- Any logged-in account can read the log, the viewer included. An unknown order on `/api/orders/{id}/activity` returns 404.
+
+The seeded log has 8 entries that end at the seeded quantities: ORD-1001 LINE-101 was picked and then undone (so the order is PENDING), ORD-1002 LINE-201 was picked, undone by `picker2`, and picked again, and ORD-1003 was picked in two goes.
+
+## Errors
+
+Every error has the same body, so `error.message` can be shown to the user directly:
+
+```json
+{ "error": "exceeds_remaining", "message": "Cannot pick 4: only 3 remaining for Wireless Barcode Scanner",
+  "details": { "remainingQuantity": 3, "order": { "...": "current order" } } }
+```
+
+| Status | `error` | When |
+|---|---|---|
+| 400 | `validation_error`, `invalid_json` | Missing fields, a quantity that is zero, negative or not a whole number, or a bad activity filter |
+| 401 | `invalid_credentials` | Wrong username or password |
+| 401 | `missing_token`, `invalid_token`, `token_expired` | No token, an unknown token, or an expired session. Send the user back to login |
+| 403 | `forbidden` | The viewer account tried to pick or undo |
+| 404 | `order_not_found`, `line_not_found`, `not_found` | Unknown order, line or route |
+| 409 | `exceeds_remaining` | The quantity is more than what's left, usually because the app shows stale numbers. `details.order` holds the fresh order |
+| 409 | `order_completed` | The order is already complete |
+| 409 | `request_id_conflict` | A `requestId` was reused for a different pick or undo |
+| 409 | `nothing_to_undo` | Undo on a line whose picked quantity is already 0. `details.order` holds the fresh order |
+
+Some errors include `details`. If you parse error bodies into a DTO, either declare `details` as a nullable field or build your `Json` with `ignoreUnknownKeys = true`.
+
+## Simulating failures (Day 12)
+
+These dev-only endpoints change how the next `/api/*` requests behave. Call them with curl while the app is running.
 
 ```bash
-# Add 3s latency to every API call (verify loading spinners & double-tap button disable)
-curl -X POST http://localhost:3000/__mock/chaos -H "Content-Type: application/json" -d "{\"delayMs\":3000}"
+# Add 3 s latency to every API call (use it to test loading states and disabling double taps)
+curl -X POST localhost:3000/__mock/chaos -H 'Content-Type: application/json' -d '{"delayMs":3000}'
 
-# Force next request to fail (401, 403, 409, 500, 503, "timeout", or "drop")
-curl -X POST http://localhost:3000/__mock/chaos -H "Content-Type: application/json" -d "{\"fail\":\"503\"}"
+# Next request fails: one of 401, 403, 409, 500, 503, "timeout" (never answers) or "drop" (connection reset)
+curl -X POST localhost:3000/__mock/chaos -H 'Content-Type: application/json' -d '{"fail":"503"}'
+#   add "times": 3 for the next 3 requests, or "times": -1 until cleared
 
-# Uncertain POST: server SAVES the pick in SQLite, but drops the HTTP response (verifies server refresh/idempotency)
-curl -X POST http://localhost:3000/__mock/chaos -H "Content-Type: application/json" -d "{\"pickAfterCommit\":\"timeout\"}"
+# Uncertain POST: the next pick is SAVED, but the app never gets the response.
+# The app should refresh the order (or retry with the same requestId) instead of picking again.
+curl -X POST localhost:3000/__mock/chaos -H 'Content-Type: application/json' -d '{"pickAfterCommit":"timeout"}'
 
-curl -X POST http://localhost:3000/__mock/expire-sessions   # Invalidate all tokens -> triggers 401 redirect
-curl -X DELETE http://localhost:3000/__mock/chaos           # Clear all chaos rules
-curl -X POST http://localhost:3000/__mock/reset             # Reseed SQLite database & clear chaos
+curl -X POST localhost:3000/__mock/expire-sessions   # every logged-in token now gets 401 token_expired
+curl localhost:3000/__mock/chaos                     # show the current settings
+curl -X DELETE localhost:3000/__mock/chaos           # back to normal
+curl -X POST localhost:3000/__mock/reset             # reseed the database and clear chaos settings
 ```
 
----
+You can also give tokens a short lifetime: `TOKEN_TTL_SECONDS=60 npm start`.
 
-## 7. Quality Assurance & Known Limitations
-* **Test Evidence:** Full manual test results (`TC-01A` to `TC-10`) and resolved defects (`DEF-01`, `DEF-02`) are documented in `docs/TEST_RESULTS.md`.
-* **Prototype Scope Boundaries:**
-  * **Online-Only:** Local database caching (`Room`) and background sync (`WorkManager`) are deferred; an active connection is required.
-  * **Manual Entry:** Hardware barcode scanner integration is deferred in favor of manual quantity input.
-  * **Token Security:** Session tokens are stored in standard `SharedPreferences` without hardware keystore encryption or automated refresh-token rotation.
-  * **Cleartext HTTP:** `network_security_config.xml` permits cleartext HTTP for local development (`10.0.2.2` / local LAN IP); HTTPS is required for production deployment.
+## Android side checklist
 
+The server is plain HTTP, and the app currently blocks it in two ways:
+
+1. `AndroidManifest.xml` has no `<uses-permission android:name="android.permission.INTERNET" />`.
+2. Cleartext HTTP is blocked by default since API 28. Add `res/xml/network_security_config.xml` that allows `10.0.2.2` (and your LAN IP if you use a phone), and reference it with `android:networkSecurityConfig` on `<application>`.
+
+Then, from the study plan:
+
+- Day 6: Retrofit with the base URL above.
+- Day 7: an OkHttp interceptor that adds `Authorization: Bearer <token>`, plus a 401 handler that clears the token and returns to login.
+- Day 8: DTOs that match the JSON above, mapped to `Order` and `OrderLine`.
+- Day 10: `RemoteOrderRepository.confirmPicking` posts to `/api/orders/{id}/picks`.

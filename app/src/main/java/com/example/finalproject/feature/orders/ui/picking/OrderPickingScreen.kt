@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,8 +18,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -31,21 +36,26 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.finalproject.R
+import com.example.finalproject.feature.orders.model.OrderLine
 import com.example.finalproject.feature.orders.model.OrderStatus
 import com.example.finalproject.feature.orders.model.SampleOrders
-import com.example.finalproject.feature.orders.model.OrderLine
 
 @Composable
 fun OrderPickingScreen(
     uiState: OrderPickingUiState,
     onQuantityChange: (lineId: String, value: String) -> Unit,
     onConfirmLinePick: (OrderLine) -> Unit,
+    onUndoLinePick: (OrderLine) -> Unit,
     onNavigateBack: () -> Unit,
     onRetry: () -> Unit,
     onPickMax: (lineId: String) -> Unit,
+    onMenuToggle: () -> Unit,
+    onMenuDismiss: () -> Unit,
+    onNavigateToActivityLog: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val order = uiState.order
@@ -67,10 +77,33 @@ fun OrderPickingScreen(
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "Pick Order #${uiState.orderId}",
+                text = "Order #${uiState.orderId}",
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+            Box {
+                IconButton(onClick = onMenuToggle) {
+                    Icon(
+                        painter = painterResource(R.drawable.more_vert_24px),
+                        contentDescription = "More options"
+                    )
+                }
+                DropdownMenu(
+                    expanded = uiState.isMenuExpanded,
+                    onDismissRequest = onMenuDismiss
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Activity Log") },
+                        onClick = {
+                            onMenuDismiss()
+                            onNavigateToActivityLog()
+                        }
+                    )
+                }
+            }
         }
 
         uiState.successMessage?.let { msg ->
@@ -151,8 +184,10 @@ fun OrderPickingScreen(
                                     inputValue = uiState.quantityInputs[line.id].orEmpty(),
                                     errorText = uiState.lineErrors[line.id],
                                     isSubmitting = line.id in uiState.submittingLineIds,
+                                    isUndoing = line.id in uiState.undoingLineIds,
                                     onInputChange = { onQuantityChange(line.id, it) },
                                     onConfirmClick = { onConfirmLinePick(line) },
+                                    onUndoClick = { onUndoLinePick(line) },
                                     onPickMax = onPickMax
                                 )
                             }
@@ -180,10 +215,14 @@ private fun PickingLineCard(
     inputValue: String,
     errorText: String?,
     isSubmitting: Boolean,
+    isUndoing: Boolean,
     onInputChange: (String) -> Unit,
     onPickMax: (lineId: String) -> Unit,
-    onConfirmClick: () -> Unit
+    onConfirmClick: () -> Unit,
+    onUndoClick: () -> Unit
 ) {
+    val isBusy = isSubmitting || isUndoing
+
     Card(
         colors = CardDefaults.cardColors(
             containerColor = if (line.isCompleted) {
@@ -256,24 +295,77 @@ private fun PickingLineCard(
                         isError = errorText != null,
                         supportingText = errorText?.let { { Text(it) } },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        enabled = !isSubmitting, modifier = Modifier.weight(1f)
+                        enabled = !isBusy,
+                        modifier = Modifier.weight(1f)
                     )
                     OutlinedButton(
                         onClick = { onPickMax(line.id) },
-                        enabled = !isSubmitting && line.remainingQuantity > 0,
+                        enabled = !isBusy && line.remainingQuantity > 0,
                         modifier = Modifier.padding(top = 8.dp)
                     ) {
                         Text("Max")
                     }
                     Button(
                         onClick = onConfirmClick,
-                        enabled = !isSubmitting,
+                        enabled = !isBusy,
                         modifier = Modifier.padding(top = 8.dp)
                     ) {
-                        Text(if (isSubmitting) "..." else "Confirm")
+                        if (isSubmitting)
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                        else Text("Confirm")
+                    }
+                    if (line.pickedQuantity > 0) {
+                        UndoIconButton(
+                            isUndoing = isUndoing,
+                            enabled = !isBusy,
+                            onClick = onUndoClick,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
                     }
                 }
+            } else if (line.pickedQuantity > 0) {
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    UndoIconButton(
+                        isUndoing = isUndoing,
+                        enabled = !isBusy,
+                        onClick = onUndoClick
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun UndoIconButton(
+    isUndoing: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+            contentColor = MaterialTheme.colorScheme.error
+        ),
+        modifier = modifier
+    ) {
+        if (isUndoing) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.error
+            )
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.undo_24px),
+                contentDescription = "Undo pick"
+            )
         }
     }
 }
@@ -291,8 +383,12 @@ fun OrderPickingScreenPreview() {
         ),
         onQuantityChange = { _, _ -> },
         onConfirmLinePick = {},
+        onUndoLinePick = {},
         onNavigateBack = {},
         onPickMax = {},
-        onRetry = {}
+        onRetry = {},
+        onMenuToggle = {},
+        onMenuDismiss = {},
+        onNavigateToActivityLog = {}
     )
 }

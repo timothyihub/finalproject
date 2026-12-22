@@ -7,7 +7,7 @@ import com.example.finalproject.data.repository.AuthRepository
 import com.example.finalproject.feature.auth.data.AuthApiService
 import com.example.finalproject.feature.auth.data.repository.RemoteAuthRepository
 import com.example.finalproject.feature.orders.data.OrderApiService
-import com.example.finalproject.feature.orders.data.repository.FakeOrderRepository
+//import com.example.finalproject.feature.orders.data.repository.FakeOrderRepository
 import com.example.finalproject.feature.orders.data.repository.RemoteOrderRepository
 
 class AppContainer(context: Context) {

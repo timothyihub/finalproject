@@ -50,6 +50,21 @@ CREATE TABLE IF NOT EXISTS picks (
   user_id         INTEGER NOT NULL REFERENCES users(id),
   created_at      INTEGER NOT NULL
 );
+
+-- Who picked or undid what, on which order line, and when. One row per accepted PICK or UNDO.
+CREATE TABLE IF NOT EXISTS order_activity_log (
+  id            INTEGER PRIMARY KEY,
+  request_id    TEXT UNIQUE,              -- the client's requestId; NULL for seeded history
+  action        TEXT NOT NULL CHECK (action IN ('PICK', 'UNDO')),
+  order_id      TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  order_line_id TEXT NOT NULL REFERENCES order_lines(id) ON DELETE CASCADE,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  quantity      INTEGER NOT NULL CHECK (quantity > 0), -- units picked (PICK) or put back (UNDO)
+  picked_before INTEGER NOT NULL,
+  picked_after  INTEGER NOT NULL,
+  created_at    INTEGER NOT NULL          -- epoch millis
+);
+CREATE INDEX IF NOT EXISTS idx_activity_order ON order_activity_log (order_id, created_at);
 `;
 
 // Same IDs, quantities, prices and timestamps as SampleOrders.kt, plus two extra orders.
@@ -95,7 +110,22 @@ const SEED_ORDERS = [
 // Both passwords pass the app's own check (email contains "@", password >= 8 chars).
 const SEED_USERS = [
   { username: 'picker@example.com', password: 'password123', role: 'picker' },
+  { username: 'picker2@example.com', password: 'password123', role: 'picker' },
   { username: 'viewer@example.com', password: 'password123', role: 'viewer' },
+];
+
+// Activity history that leads exactly to the seeded picked quantities above.
+// ORD-1001 shows a pick that was undone (so it is back to PENDING with 0 picked),
+// ORD-1002 shows an undo followed by a re-pick, ORD-1003 shows a line picked in two goes.
+const SEED_ACTIVITY = [
+  { action: 'PICK', orderId: 'ORD-1003', lineId: 'LINE-301', user: 'picker@example.com',  quantity: 3,  before: 0, after: 3,  at: 1733911200000 },
+  { action: 'PICK', orderId: 'ORD-1003', lineId: 'LINE-301', user: 'picker@example.com',  quantity: 1,  before: 3, after: 4,  at: 1733911800000 },
+  { action: 'PICK', orderId: 'ORD-1002', lineId: 'LINE-202', user: 'picker@example.com',  quantity: 20, before: 0, after: 20, at: 1733994000000 },
+  { action: 'PICK', orderId: 'ORD-1002', lineId: 'LINE-201', user: 'picker@example.com',  quantity: 4,  before: 0, after: 4,  at: 1733994900000 },
+  { action: 'UNDO', orderId: 'ORD-1002', lineId: 'LINE-201', user: 'picker2@example.com', quantity: 4,  before: 4, after: 0,  at: 1733995800000 },
+  { action: 'PICK', orderId: 'ORD-1002', lineId: 'LINE-201', user: 'picker2@example.com', quantity: 6,  before: 0, after: 6,  at: 1733996700000 },
+  { action: 'PICK', orderId: 'ORD-1001', lineId: 'LINE-101', user: 'picker2@example.com', quantity: 2,  before: 0, after: 2,  at: 1734087600000 },
+  { action: 'UNDO', orderId: 'ORD-1001', lineId: 'LINE-101', user: 'picker2@example.com', quantity: 2,  before: 2, after: 0,  at: 1734087900000 },
 ];
 
 function hashPassword(password) {
@@ -133,10 +163,11 @@ function transaction(db, fn) {
   }
 }
 
-// Wipes everything (users, sessions, orders, picks) and loads the seed data again.
+// Wipes everything (users, sessions, orders, picks, activity) and loads the seed data again.
 function seed(db) {
   transaction(db, () => {
-    db.exec('DELETE FROM picks; DELETE FROM sessions; DELETE FROM order_lines; DELETE FROM orders; DELETE FROM users;');
+    db.exec(`DELETE FROM order_activity_log; DELETE FROM picks; DELETE FROM sessions;
+             DELETE FROM order_lines; DELETE FROM orders; DELETE FROM users;`);
     const insertUser = db.prepare('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)');
     for (const u of SEED_USERS) insertUser.run(u.username, hashPassword(u.password), u.role);
 
@@ -149,14 +180,22 @@ function seed(db) {
       o.lines.forEach((l, i) =>
         insertLine.run(l.id, o.id, i, l.itemName, l.location, l.requiredQuantity, l.pickedQuantity, l.price));
     }
+
+    const userId = db.prepare('SELECT id FROM users WHERE username = ?');
+    const insertActivity = db.prepare(`INSERT INTO order_activity_log
+      (request_id, action, order_id, order_line_id, user_id, quantity, picked_before, picked_after, created_at)
+      VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    for (const a of SEED_ACTIVITY) {
+      insertActivity.run(a.action, a.orderId, a.lineId, userId.get(a.user).id, a.quantity, a.before, a.after, a.at);
+    }
   });
 }
 
-// Empties the order list (with its lines and picks). Users and sessions are kept, so logins still work.
+// Empties the order list (with its lines, picks and activity log). Users and sessions are kept, so logins still work.
 // Returns how many orders were removed.
 function clearOrders(db) {
   return transaction(db, () => {
-    db.exec('DELETE FROM picks; DELETE FROM order_lines;');
+    db.exec('DELETE FROM order_activity_log; DELETE FROM picks; DELETE FROM order_lines;');
     return Number(db.prepare('DELETE FROM orders').run().changes);
   });
 }
