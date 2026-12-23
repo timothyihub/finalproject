@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,8 +50,11 @@ fun OrderActivityLogScreen(
     onNavigateBack: () -> Unit,
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
+    onSelectActionFilter: (ActivityActionFilter) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val filteredLogs = uiState.filteredLogs
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -67,51 +71,78 @@ fun OrderActivityLogScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when {
-                uiState.isLoading && uiState.orderActivityLog.isEmpty() -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    ActivityActionFilter.entries.forEach { filter ->
+                        FilterChip(
+                            selected = uiState.selectedAction == filter,
+                            onClick = { onSelectActionFilter(filter) },
+                            label = { Text(filter.label, maxLines = 1, softWrap = false) }
+                        )
                     }
                 }
 
-                uiState.errorMessage != null && uiState.orderActivityLog.isEmpty() -> {
-                    LogErrorState(
-                        message = uiState.errorMessage,
-                        onRetry = onRetry,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    when {
+                        uiState.isLoading && uiState.orderActivityLog.isEmpty() -> {
+                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                        }
 
-                uiState.orderActivityLog.isEmpty() -> {
-                    LogEmptyState(
-                        onRetry = onRetry,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        item(key = "read_only_banner") {
-                            Text(
-                                text = "Read-only history · Undo picks from the picking screen",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 4.dp)
+                        uiState.errorMessage != null && uiState.orderActivityLog.isEmpty() -> {
+                            LogErrorState(
+                                message = uiState.errorMessage,
+                                onRetry = onRetry,
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
 
-                        items(
-                            items = uiState.orderActivityLog,
-                            key = { it.id }
-                        ) { entry ->
-                            ActivityLogRow(entry = entry)
+                        uiState.orderActivityLog.isEmpty() -> {
+                            LogEmptyState(
+                                onRetry = onRetry,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        filteredLogs.isEmpty() -> {
+                            FilteredLogEmptyState(
+                                filter = uiState.selectedAction,
+                                onShowAll = { onSelectActionFilter(ActivityActionFilter.ALL) },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = 4.dp,
+                                    bottom = 16.dp
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                item(key = "read_only_banner") {
+                                    Text(
+                                        text = "Read-only history · Undo picks from the picking screen",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(bottom = 4.dp)
+                                    )
+                                }
+
+                                items(
+                                    items = filteredLogs,
+                                    key = { it.id }
+                                ) { entry ->
+                                    ActivityLogRow(entry = entry)
+                                }
+                            }
                         }
                     }
                 }
@@ -261,6 +292,32 @@ private fun ActivityLogRow(entry: OrderActivityLog) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FilteredLogEmptyState(
+    filter: ActivityActionFilter,
+    onShowAll: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "No ${filter.label.lowercase()} activity for this order.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = onShowAll) {
+            Text("Show All")
         }
     }
 }

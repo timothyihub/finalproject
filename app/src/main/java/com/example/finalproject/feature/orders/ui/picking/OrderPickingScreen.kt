@@ -239,13 +239,15 @@ private fun PickingLineCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = line.itemName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 if (line.isCompleted) {
@@ -254,6 +256,13 @@ private fun PickingLineCard(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                if (line.pickedQuantity > 0) {
+                    UndoIconButton(
+                        isUndoing = isUndoing,
+                        enabled = !isBusy,
+                        onClick = onUndoClick
                     )
                 }
             }
@@ -310,29 +319,15 @@ private fun PickingLineCard(
                         enabled = !isBusy,
                         modifier = Modifier.padding(top = 8.dp)
                     ) {
-                        if (isSubmitting)
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                        else Text("Confirm")
+                        if (isSubmitting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Confirm")
+                        }
                     }
-                    if (line.pickedQuantity > 0) {
-                        UndoIconButton(
-                            isUndoing = isUndoing,
-                            enabled = !isBusy,
-                            onClick = onUndoClick,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                    }
-                }
-            } else if (line.pickedQuantity > 0) {
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    UndoIconButton(
-                        isUndoing = isUndoing,
-                        enabled = !isBusy,
-                        onClick = onUndoClick
-                    )
                 }
             }
         }

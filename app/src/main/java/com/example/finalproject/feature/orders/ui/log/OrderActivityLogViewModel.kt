@@ -18,6 +18,9 @@ class OrderActivityLogViewModel(
     private val _uiState = MutableStateFlow(OrderActivityLogUiState(orderId = orderId))
     val uiState: StateFlow<OrderActivityLogUiState> = _uiState.asStateFlow()
 
+    fun onActionFilterSelected(filter: ActivityActionFilter) {
+        _uiState.update { it.copy(selectedAction = filter) }
+    }
     fun loadOrderActivityLogs(isRefresh: Boolean = false) {
         if (_uiState.value.isRefreshing || _uiState.value.isLoading) return
         viewModelScope.launch {

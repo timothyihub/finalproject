@@ -160,7 +160,7 @@ fun AppNavigation(appContainer: AppContainer, modifier: Modifier = Modifier) {
                         onRetry = viewModel::loadOrder,
                         onMenuDismiss = viewModel::onMenuDismiss,
                         onMenuToggle = viewModel::onMenuToggle,
-                        onNavigateToActivityLog = { backStack.add(OrderActivityLog(key.orderId))},
+                        onNavigateToActivityLog = { backStack.add(OrderActivityLog(key.orderId)) },
                         onUndoLinePick = viewModel::onUndoLinePick
                     )
                 }
@@ -172,21 +172,22 @@ fun AppNavigation(appContainer: AppContainer, modifier: Modifier = Modifier) {
                             orderRepository = appContainer.orderRepository
                         )
                     }
-                    val viewModel: OrderActivityLogViewModel = viewModel(factory = factory)
+                    val viewModel: OrderActivityLogViewModel = viewModel(
+                        key = "order_activity_log_${key.orderId}",
+                        factory = factory
+                    )
                     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-                    val topEntry = backStack.lastOrNull()
-                    LaunchedEffect(topEntry, key.orderId) {
-                        if (topEntry == key) {
-                            viewModel.loadOrderActivityLogs()
-                        }
+                    LaunchedEffect(key.orderId) {
+                        viewModel.loadOrderActivityLogs()
                     }
 
                     OrderActivityLogScreen(
                         uiState = uiState,
                         onNavigateBack = { backStack.removeLastOrNull() },
                         onRefresh = { viewModel.loadOrderActivityLogs(isRefresh = true) },
-                        onRetry = { viewModel.loadOrderActivityLogs() }
+                        onRetry = { viewModel.loadOrderActivityLogs() },
+                        onSelectActionFilter = viewModel::onActionFilterSelected
                     )
                 }
             }
